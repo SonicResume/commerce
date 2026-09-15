@@ -1,4 +1,4 @@
-# Noa Ink
+# Noa Commerce 
 
 Noa Ink is an AI-powered writing and content transformation workspace designed to turn rough, incomplete, or unpolished text into finished copy.
 
