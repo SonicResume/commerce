@@ -1,103 +1,136 @@
-# 🚀 NOAH Commerce — Multi-Channel Transformation Hub
+# Noa Ink
 
-NOAH Commerce is a hyper-fast, multi-format content engineering workstation built using **Vite, React, and TypeScript** [1, 2]. Styled in an optimized **Light Sky-Blue & Pop Pink Fusion** aesthetic, the application provides a side-by-side workspace grid that ingests raw product catalog files or unstructured notes and instantly outputs store-ready, high-converting copy variants for multi-channel marketplaces.
+Noa Ink is an AI-powered writing and content transformation workspace designed to turn rough, incomplete, or unpolished text into finished copy.
 
----
+## What It Does
 
-## 📂 Core Project Architecture
+Noa Ink provides six specialized content engines:
+Use Case: Legal Assistant, Real Estate Listing, Professional Email, Career Tools, Social Media Content, Marketing Strategy, Ad Copy, Customer Support, Flowcharts & Checklists, Comparisons, Video Reviews & Testimonials, Listicles, Seasonal Content, Case Studies & Use Cases, eBooks & Whitepapers, Collaborations & Partnerships, Quote Cards
+Tools: Optimize, Expand, Shorten, Fix, Style, Translate
+Source Text
+Generate Optimization
+Optimized Result
 
-The workspace strictly maintains an operational separation between static public assets and your application logic layer:
+### Writing Transformations
 
-```text
-noah-commerce/
-├── public/                     # 🖼️ Static Core Assets (Served directly from root "/")
-│   ├── assets/
-│   │   └── og-image.png        # Search preview card & blog hero background banner
-│   └── logo.png                # Corporate brand symbol vector
-├── src/                        # 💻 Main Source Code Center
-│   └── react-app/
-│       ├── components/         # Unified global user interface modules
-│       │   ├── ContentTypeSelector.tsx
-│       │   ├── Navbar.tsx      # Fixed sky-blue/pink fusion gradient layout
-│       │   └── ToolButton.tsx
-│       ├── pages/              # Primary client-side application views
-│       │   ├── BlogPostPage.tsx
-│       │   ├── Contact.tsx     # Zero-backend form tracking matrix
-│       │   ├── Dashboard.tsx
-│       │   ├── LandingPage.tsx # High-energy, conversion-oriented gate
-│       │   └── Login.tsx       # Single-file tabbed login/signup wrapper
-│       ├── blog/
-│       │   └── [slug]/         # Flattened parameter processing core
-│       │       ├── data.ts     # Content blocks & Amazon marketplace conversion links
-│       │       └── page.tsx    # Hype-infused, navigation-free SEO blog layout
-│       ├── App.tsx             # React Router DOM layout engine
-│       └── firebase.ts         # Secure network initialization module
-├── package.json                # Project script execution entries
-├── tsconfig.json               # TypeScript path mapping parameters
-└── vite.config.ts              # Vite asset bundler orchestration definitions
-```
+Users can:
 
----
+* Rewrite and improve existing text
+* Expand short or incomplete content
+* Shorten and summarize
+* Correct grammar
+* Adjust tone
+* Translate content into another language
 
-## 🛠️ Onboarding & Installation Checklist
+## Workspace
 
-Follow this command sequence inside your Ubuntu terminal window to stand up your environment locally:
+The main dashboard lets users:
 
-### 1. Ingest Core Dependencies
-Pull the unified package libraries (including `lucide-react` icons, router vectors, and third-party API dependencies) directly from the node registry:
+1. Enter or paste source text.
+2. Select a content type.
+3. Select a transformation.
+4. Choose a tone or language when applicable.
+5. Generate the transformed content.
+6. Copy or download the result.
+
+Supported text-file input includes `.txt` and `.md` files.
+
+The workspace accepts up to 10,000 characters of source text.
+
+## Technology
+
+### Frontend
+
+* React
+* TypeScript
+* Vite
+* React Router
+* Tailwind CSS
+* Firebase Authentication
+* Lucide React
+
+### Backend / Services
+
+The project contains backend service code and integrations for:
+
+* AI processing
+* Stripe
+* Email delivery
+* SQLite
+* File processing
+* Firebase
+
+The production application connects to its deployed API through the `VITE_API_URL` environment variable.
+
+## Local Development
+
+Install dependencies:
+
 ```bash
 npm install
 ```
 
-### 2. Configure Local Environment State Variables
-Create a `.env` file at your project's root folder boundary to link your secure API pathways safely:
-```env
-VITE_BACKEND_PORT=3003
+Start the frontend:
+
+```bash
+npm run dev
 ```
 
----
+Create a production build:
 
-## ⚙️ Operational Command Reference Scripts
-
-Manage your compilation pipeline vectors using these pre-configured workspace controls:
-
-
-| Terminal Execution Script | Action Manifest | Target Endpoint |
-| :--- | :--- | :--- |
-| `npm run dev` | Spins up the local development hot-reloading loop | `http://localhost:5176/` |
-| `npm run build` | Compiles code directly into optimized vanilla assets | Outputs strictly to `/dist` |
-| `npm run preview` | Spins up a local execution shell to test the production bundle | Matches your local build allocation |
-
----
-
-## 💡 Troubleshooting & Build Optimization Flags
-
-If your deployment environment triggers warning flags during strict compiler checking rounds, use these standard flush options to clear state anomalies:
-
-### Clean Compile Cycle Flushes
-Wipe cached bundle mappings and force Vite to re-index all dependencies from a blank footprint slate:
 ```bash
-# Flush stale virtual records
-rm -rf dist node_modules/.vite
-
-# Run production compilation pipeline
 npm run build
 ```
 
-### Bypassing Strict Unused Local Variables
-If development tracking features flag active code lines as unused during strict mode parameters, alter the build entry script definitions inside your root **`package.json`** to process straight through to production packaging:
-```json
-"scripts": {
-  "dev": "vite",
-  "build": "vite build",
-  "preview": "vite preview"
-}
+Preview the production build:
+
+```bash
+npm run preview
 ```
 
----
+Run the project checks:
 
-## 🌍 Distribution License
-Private Intellectual Property. All distribution parameters, automation structures, and UI assets are locked under proprietary operational registry controls. Developed by the **Noah Elite Sync Team**.
-# noah-commerce
-# noah-commerce
-# language
+```bash
+npm run check
+```
+
+## Environment Variables
+
+Environment files containing secrets or deployment-specific configuration are intentionally excluded from Git.
+
+Do not commit API keys, Stripe secrets, Firebase service credentials, or other private credentials.
+
+For the frontend, configure:
+
+```text
+VITE_API_URL=
+```
+
+The deployed environment should provide the appropriate production API URL.
+
+## Runtime Data
+
+Local runtime data such as the user database and generated runtime user data are excluded from Git.
+
+This keeps user-specific data and local state out of the source repository while allowing the application to create its required runtime storage.
+
+## Production Checklist
+
+Before deploying a commercial instance:
+
+* Configure production environment variables.
+* Configure Firebase Authentication.
+* Configure Stripe products and prices.
+* Configure the deployed API URL.
+* Configure email delivery.
+* Verify AI provider credentials.
+* Verify API rate limiting.
+* Test authentication and account flows.
+* Test Stripe checkout and subscription flows.
+* Test file upload and content generation.
+* Verify production error handling.
+* Confirm no secrets are committed to Git.
+
+## License
+
+MIT
