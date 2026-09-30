@@ -683,7 +683,7 @@ export default function ToolPage() {
               </div>
             ) : uploadedFile ? (
               <p className="text-[10px] text-slate-400">
-                File loaded. Review or edit the Source Text, then choose a tool and click the action button.
+                   Translation supports up to 50,000 characters.
               </p>
             ) : (
               <p className="text-[10px] text-slate-400">
