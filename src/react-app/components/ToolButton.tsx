@@ -1,3 +1,4 @@
+// src/react-app/components/ToolButton.tsx
 import { LucideIcon } from "lucide-react";
 
 interface Tool {
@@ -18,16 +19,17 @@ export function ToolButton({ tool, isSelected, onClick }: ToolButtonProps) {
   
   return (
     <button
+      type="button"
       onClick={onClick}
       className={`
-        flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-medium transition-all
+        flex items-center gap-2.5 px-5 py-3 rounded-xl text-sm font-bold transition-all border-2
         ${isSelected 
-          ? "bg-sky-600 text-white shadow-md shadow-sky-100" 
-          : "bg-white border border-sky-200 text-sky-950 hover:bg-sky-50/50 hover:border-sky-300"
+          ? "bg-gradient-to-r from-purple-600 to-pink-600 border-transparent text-white shadow-md shadow-purple-200/50 scale-[1.02]" 
+          : "bg-white border-purple-100 text-purple-800 hover:border-purple-300 hover:text-purple-950 shadow-sm"
         }
       `}
     >
-      <Icon className="w-4 h-4" />
+      <Icon className={`w-4 h-4 transition-colors ${isSelected ? "text-white" : "text-purple-500"}`} />
       {tool.label}
     </button>
   );

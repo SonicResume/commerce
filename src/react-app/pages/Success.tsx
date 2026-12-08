@@ -1,173 +1,75 @@
 import { useEffect, useState } from "react";
-
-const DASHBOARD_URLS: Record<string, string> = {
-  "noah-language": "https://language.sonicresume.com/dashboard",
-
-  // Add more apps here later
-  // "resume-builder": "https://resume-builder.vercel.app/dashboard",
-};
+import { Link } from "react-router-dom";
+import { getMembership } from "../lib/billing";
 
 export default function SuccessPage() {
-  const [sessionId, setSessionId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [status, setStatus] = useState("Verifying payment...");
-  const [success, setSuccess] = useState(false);
+  const [status, setStatus] = useState("checking");
 
   useEffect(() => {
-    const verifyPayment = async () => {
-      const params = new URLSearchParams(window.location.search);
-      const session = params.get("session_id");
+    let cancelled = false;
 
-      if (!session) {
-        setStatus("Payment session not found.");
-        setLoading(false);
-        return;
-      }
+    async function verify() {
+      for (let attempt = 0; attempt < 10; attempt++) {
+        if (cancelled) return;
 
-      setSessionId(session);
+        try {
+          const membership = await getMembership();
 
-      try {
-        const response = await fetch(
-          `${import.meta.env.VITE_API_URL}/verify-payment?session_id=${session}`
-        );
+          if (cancelled) return;
 
-        const data = await response.json();
-
-        if (data.success) {
-          setSuccess(true);
-          setStatus("Your account has been upgraded 🎉");
-        } else {
-          setStatus(data.message || "Payment verification failed.");
+          if (membership.paid) {
+            setStatus("active");
+            return;
+          }
+        } catch {
+          // Allow time for billing synchronization.
         }
-      } catch (error) {
-        console.error(error);
-        setStatus("Unable to verify payment. Please contact support.");
-      } finally {
-        setLoading(false);
+
+        await new Promise(resolve => setTimeout(resolve, 2000));
       }
-    };
 
-    verifyPayment();
-  }, []);
-
-  const returnToDashboard = () => {
-    const app = localStorage.getItem("paymentApp");
-
-    if (app && DASHBOARD_URLS[app]) {
-      localStorage.removeItem("paymentApp");
-      window.location.href = DASHBOARD_URLS[app];
-      return;
+      if (!cancelled) setStatus("pending");
     }
 
-    localStorage.removeItem("paymentApp");
-    window.location.href = "/";
-  };
+    verify();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
-    <div style={styles.container}>
-      <div style={styles.card}>
-        <div style={styles.icon}>
-          {loading ? "⏳" : success ? "🎉" : "⚠️"}
-        </div>
+    <main className="min-h-screen bg-[#F5F0E6] flex items-center justify-center p-6">
+      <div className="bg-[#FFFCF5] border border-green-200 rounded-3xl shadow-xl p-10 max-w-lg w-full text-center">
 
-        <h1 style={styles.title}>
-          {success ? "Payment Successful" : "Payment Verification"}
+        <h1 className="text-3xl font-bold text-green-800 mb-5">
+          {status === "active"
+            ? "Membership Active"
+            : status === "checking"
+            ? "Confirming Membership"
+            : "Membership Confirmation Pending"}
         </h1>
 
-        <p style={styles.subtitle}>{status}</p>
+        <p className="text-gray-600 mb-8">
+          {status === "active"
+            ? "Your NOAH Commerce membership is active."
+            : status === "checking"
+            ? "Please wait while we confirm your membership."
+            : "Your membership could not yet be confirmed. Check your account before attempting another payment."}
+        </p>
 
-        {loading && (
-          <div style={styles.loader}>
-            Confirming your upgrade...
-          </div>
-        )}
-
-        {!loading && success && (
-          <button
-            onClick={returnToDashboard}
-            style={styles.button}
+        {status !== "checking" && (
+          <Link
+            to={status === "active" ? "/dashboard" : "/account"}
+            className="inline-block bg-green-800 hover:bg-green-900 text-white rounded-xl px-8 py-4 font-semibold"
           >
-            Go To Dashboard
-          </button>
+            {status === "active"
+              ? "Open NOAH Commerce"
+              : "Check My Account"}
+          </Link>
         )}
 
-        {!loading && !success && (
-          <a href="/pricing" style={styles.button}>
-            Return To Pricing
-          </a>
-        )}
-
-        {sessionId && (
-          <p style={styles.session}>
-            Transaction ID:
-            <br />
-            {sessionId}
-          </p>
-        )}
       </div>
-    </div>
+    </main>
   );
 }
-
-const styles: Record<string, React.CSSProperties> = {
-  container: {
-    minHeight: "100vh",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    background: "linear-gradient(135deg,#ecfdf5,#f8fafc)",
-    fontFamily: "system-ui,sans-serif",
-    padding: "20px",
-  },
-
-  card: {
-    background: "#fff",
-    width: "100%",
-    maxWidth: "430px",
-    padding: "45px 30px",
-    borderRadius: "24px",
-    textAlign: "center",
-    boxShadow: "0 20px 50px rgba(0,0,0,.08)",
-  },
-
-  icon: {
-    fontSize: "48px",
-    marginBottom: "15px",
-  },
-
-  title: {
-    fontSize: "28px",
-    fontWeight: 800,
-    marginBottom: "12px",
-  },
-
-  subtitle: {
-    color: "#64748b",
-    fontSize: "15px",
-    marginBottom: "25px",
-  },
-
-  loader: {
-    color: "#64748b",
-    fontSize: "14px",
-  },
-
-  button: {
-    display: "inline-block",
-    background: "#000",
-    color: "#fff",
-    padding: "14px 25px",
-    borderRadius: "12px",
-    textDecoration: "none",
-    fontWeight: 700,
-    cursor: "pointer",
-    border: "none",
-  },
-
-  session: {
-    marginTop: "25px",
-    fontSize: "11px",
-    color: "#94a3b8",
-    wordBreak: "break-all",
-  },
-};

@@ -6,58 +6,25 @@ const plans = [
     name: "Free",
     planKey: "free",
     price: 0,
-    desc: "Perfect for getting started.",
+    desc: "Explore NOAH Commerce.",
     stripePriceId: null,
     features: [
-      "3 translations per day",
-      "Basic language support",
-      "Text-to-speech",
-      "Basic Braille conversion",
+      "Free account",
+      "Platform preview",
     ],
   },
   {
-    name: "Pro",
+    name: "Commerce Pro",
     planKey: "pro",
     price: 19,
-    desc: "AI-powered language translation and Braille accessibility tools for everyone.",
+    desc: "Create. Promote. Sell.",
     stripePriceId: "price_1TbF9BPE4wCsfg732ScUJfmc",
     features: [
-      "Unlimited translations",
-      "47 supported languages",
-      "Advanced Braille conversion",
-      "Voice input and output",
-      "Priority processing",
-      "Translation history",
-    ],
-  },
-  {
-    name: "Business",
-    planKey: "business",
-    price: 29,
-    desc: "AI-powered language translation and Braille accessibility tools for professionals.",
-    stripePriceId: "price_1TnzrFPE4wCsfg73xSOMZNuH",
-    features: [
-      "Everything included",
-      "Unlimited AI translation",
-      "All supported languages",
-      "Advanced Braille systems",
-      "Voice AI features",
-      "Future accessibility upgrades",
-    ],
-  },
-  {
-    name: "Premium",
-    planKey: "premium",
-    price: 49,
-    desc: "Powerful AI tools for translation, communication, and Braille accessibility.",
-    stripePriceId: "price_1TGwAJPE4wCsfg73gMQlv8Ph",
-    features: [
-      "Everything included",
-      "Unlimited AI translation",
-      "All supported languages",
-      "Advanced Braille systems",
-      "Voice AI features",
-      "Future accessibility upgrades",
+      "Full Commerce tool access",
+      "CreativeStudio",
+      "Product and marketing content",
+      "Document translation",
+      "PDF and Word exports",
     ],
   },
 ];
@@ -131,40 +98,39 @@ export default function PricingPage() {
 }
 
   return (
-    <main className="min-h-screen bg-green-50 text-black">
+    <main className="min-h-screen bg-[#F5F0E6] text-black">
 
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute left-0 top-0 h-[500px] w-[500px] rounded-full bg-green-300/30 blur-3xl" />
-        <div className="absolute right-0 bottom-0 h-[500px] w-[500px] rounded-full bg-purple-300/20 blur-3xl" />
+        <div className="absolute right-0 bottom-0 h-[500px] w-[500px] rounded-full bg-green-300/20 blur-3xl" />
       </div>
 
       <section className="relative z-10 max-w-7xl mx-auto px-6 py-24">
 
         <div className="text-center mb-20">
 
-          <div className="inline-flex px-4 py-2 rounded-full border border-purple-400/40 bg-purple-100 text-purple-700 text-sm mb-6">
-            Plans for Smarter Communication
+          <div className="inline-flex px-4 py-2 rounded-full border border-green-400/40 bg-green-100 text-green-700 text-sm mb-6">
+            NOAH Commerce Memberships
           </div>
 
           <h1 className="text-6xl font-black tracking-tight">
             Upgrade Your
-            <span className="block bg-gradient-to-r from-blue-600 via-purple-600 to-green-600 bg-clip-text text-transparent">
-              AI Accessibility Engine
+            <span className="block bg-gradient-to-r from-green-600 via-green-600 to-green-600 bg-clip-text text-transparent">
+              AI Commerce Engine
             </span>
           </h1>
 
           <p className="mt-8 text-xl text-gray-600 max-w-3xl mx-auto">
-            Connect across languages with AI translation, voice technology,
-            and accessibility solutions built for a global world.
+            Create, optimize and translate product descriptions, marketing content and business documents with AI-powered commerce tools.
           </p>
 
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 max-w-4xl mx-auto gap-8">
 
           {plans.map((plan) => {
 
-            const featured = plan.planKey === "business";
+            const featured = plan.planKey === "pro";
 
             return (
               <div
@@ -172,14 +138,14 @@ export default function PricingPage() {
                 className={`relative rounded-3xl border overflow-hidden transition-all duration-300 hover:-translate-y-2 hover:shadow-2xl
                 ${
                   featured
-                    ? "border-purple-500 bg-white shadow-[0_0_60px_rgba(168,85,247,.25)]"
-                    : "border-gray-200 bg-white"
+                    ? "border-green-500 bg-[#FFFCF5] shadow-[0_0_60px_rgba(22,101,52,.25)]"
+                    : "border-[#D8CBB4] bg-[#FFFCF5]"
                 }`}
               >
 
                 {featured && (
-                  <div className="bg-gradient-to-r from-purple-600 to-purple-400 text-white text-center py-3 font-bold">
-                    ★ MOST POPULAR ★
+                  <div className="bg-gradient-to-r from-green-600 to-green-400 text-white text-center py-3 font-bold">
+                    FULL MEMBERSHIP
                   </div>
                 )}
 
@@ -206,7 +172,7 @@ export default function PricingPage() {
                   <button
                     onClick={() => checkout(plan)}
                     disabled={loading !== null}
-                    className="mt-8 w-full rounded-xl py-4 font-bold text-lg bg-purple-600 text-white hover:bg-purple-700 transition"
+                    className="mt-8 w-full rounded-xl py-4 font-bold text-lg bg-green-600 text-white hover:bg-green-700 transition"
                   >
                     {loading === plan.planKey
                       ? "Processing..."
@@ -218,7 +184,7 @@ export default function PricingPage() {
                   <div className="mt-10 space-y-4">
                     {plan.features.map((feature) => (
                       <div key={feature} className="flex items-start gap-3">
-                        <div className="text-purple-600">
+                        <div className="text-green-600">
                           ✓
                         </div>
 

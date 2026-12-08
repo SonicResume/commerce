@@ -1,6 +1,9 @@
-
-import { useState, useEffect, useRef } from "react";
+import { jsPDF } from "jspdf";
+import { Document, Packer, Paragraph, TextRun } from "docx";
+import mammoth from "mammoth";
+import { useState, useRef } from "react";
 import {
+  Music2, Youtube, Film, Image, Megaphone, PenLine, Sparkles,
   RefreshCw,
   Expand,
   FileText,
@@ -10,20 +13,14 @@ import {
   Copy,
   ArrowRight,
   Upload,
-  File,
   X,
   Download,
-  Trash2,
   Loader2,
-  Hourglass,
-  Heart,
 } from "lucide-react";
 
-import { ToolButton } from "@/react-app/components/ToolButton";
 import { ToneSelector } from "@/react-app/components/ToneSelector";
 import { LanguageSelector } from "@/react-app/components/LanguageSelector";
 import {
-  ContentTypeSelector,
   contentTypes,
 } from "@/react-app/components/ContentTypeSelector";
 
@@ -64,7 +61,7 @@ const tools = [
     id: "tone" as Tool,
     label: "Style",
     icon: MessageSquare,
-    description: "Adjust tone (luxury, casual)",
+    description: "Adjust tone",
   },
   {
     id: "translate" as Tool,
@@ -95,17 +92,60 @@ const languages = [
 ];
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_TEXT_LENGTH = 50000;
+
+const API_URL =
+  import.meta.env.VITE_API_URL ||
+  "https://my-backend-1-qdhh.onrender.com";
+
+const creativeWorkflows = [
+  { name: "Music & lyrics", description: "Original lyrics, song structure and production direction", task: "Create original lyrics with verse, chorus and bridge, plus genre, tempo, arrangement and vocal production notes. Do not imitate existing lyrics." },
+  { name: "YouTube launch", description: "A complete video publishing and promotion package", task: "Produce five searchable titles, a complete video description, relevant tags, thumbnail text, a pinned comment, a short trailer script and three social posts. Do not invent links or claims." },
+  { name: "Video production", description: "Scripts, shot lists and production plans", task: "Create a timed script, scene-by-scene storyboard, shot list, voiceover, on-screen text and editing notes." },
+  { name: "Artwork direction", description: "Cover art and thumbnail creative briefs", task: "Produce three distinct art concepts with composition, typography, palette, image generation prompts, and platform-specific crop guidance." },
+  { name: "Marketing campaign", description: "Coordinated ads, emails and social content", task: "Create a campaign strategy, audience segments, offer, landing page copy, three ads, three emails, seven social posts and a publishing schedule. Flag assumptions and avoid invented testimonials." },
+];
 
 export default function ToolPage() {
+  const [studio, setStudio] = useState(-1);
+  const [artTitle, setArtTitle] = useState("");
+  const [artSubtitle, setArtSubtitle] = useState("");
+  const [artImage, setArtImage] = useState<File | null>(null);
+  const [artFormat, setArtFormat] = useState("square");
+  const [artPreview, setArtPreview] = useState("");
+  const [artError, setArtError] = useState("");
+  const [artBusy, setArtBusy] = useState(false);
+  const renderArtwork = async () => {
+    setArtBusy(true); setArtError(""); setArtPreview("");
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = artFormat === "square" ? 3000 : 1280;
+      canvas.height = artFormat === "square" ? 3000 : 720;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("Canvas unavailable");
+      const w = canvas.width, h = canvas.height;
+      const gradient = ctx.createLinearGradient(0,0,w,h);
+      gradient.addColorStop(0,"#20103f"); gradient.addColorStop(1,"#7652bc");
+      ctx.fillStyle=gradient; ctx.fillRect(0,0,w,h);
+      if (artImage) {
+        const bitmap = await createImageBitmap(artImage);
+        const scale = Math.max(w/bitmap.width,h/bitmap.height);
+        ctx.drawImage(bitmap,(w-bitmap.width*scale)/2,(h-bitmap.height*scale)/2,bitmap.width*scale,bitmap.height*scale); bitmap.close();
+      }
+      const shade=ctx.createLinearGradient(0,h*.25,0,h); shade.addColorStop(0,"transparent"); shade.addColorStop(1,"rgba(20,10,40,.94)"); ctx.fillStyle=shade; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle="#ffffff"; ctx.textBaseline="bottom";
+      let size=Math.round(h*.12); ctx.font=`bold ${size}px sans-serif`;
+      while(ctx.measureText(artTitle).width>w*.84 && size>12){size--;ctx.font=`bold ${size}px sans-serif`;}
+      ctx.fillText(artTitle,w*.08,h*.82,w*.84);
+      ctx.font=`${Math.round(h*.045)}px sans-serif`; ctx.fillText(artSubtitle,w*.08,h*.91,w*.84);
+      setArtPreview(canvas.toDataURL("image/png"));
+    } catch(e) { setArtError(e instanceof Error ? e.message : "Artwork could not be created"); } finally {setArtBusy(false);}
+  };
   const [selectedTool, setSelectedTool] = useState<Tool>("rewrite");
   const [inputText, setInputText] = useState("");
   const [outputText, setOutputText] = useState("");
-
-  // Separate loading states:
-  // - isReadingFile = extracting uploaded document
-  // - isProcessing = user explicitly clicked Generate/Translate
-  const [isReadingFile, setIsReadingFile] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isReadingFile, setIsReadingFile] = useState(false);
 
   const [selectedTone, setSelectedTone] = useState(tones[0]);
   const [selectedLanguage, setSelectedLanguage] = useState(languages[0]);
@@ -113,6 +153,9 @@ export default function ToolPage() {
     contentTypes[0].id
   );
 
+  const [errorMessage, setErrorMessage] = useState("");
+  const [versions, setVersions] = useState<string[]>([]);
+  const [brief, setBrief] = useState("");
   const [copied, setCopied] = useState(false);
 
   const [uploadedFile, setUploadedFile] = useState<{
@@ -122,19 +165,6 @@ export default function ToolPage() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const apiUrl = import.meta.env.VITE_API_URL;
-
-  /*
-   * FILE UPLOAD
-   *
-   * IMPORTANT:
-   * Uploading a file NEVER starts AI generation.
-   *
-   * It only:
-   * 1. Reads/extracts the file
-   * 2. Displays the filename
-   * 3. Places extracted content into Source Text
-   */
   const handleFileUpload = async (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
@@ -143,7 +173,26 @@ export default function ToolPage() {
     if (!file) return;
 
     if (file.size > MAX_FILE_SIZE) {
-      alert("File is too large. Maximum file size is 10MB.");
+      alert("File is too large. Please upload a file smaller than 10MB.");
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+      return;
+    }
+
+    const extension = file.name.split(".").pop()?.toLowerCase();
+
+    const supportedTextFiles = ["txt", "md"];
+    const supportedDocumentFiles = ["pdf", "docx", "jpg", "jpeg", "png"];
+
+    if (
+      !extension ||
+      (!supportedTextFiles.includes(extension) &&
+        !supportedDocumentFiles.includes(extension))
+    ) {
+      alert(
+        "Unsupported file type. Please upload PDF, DOCX, TXT, MD, JPG, JPEG, or PNG."
+      );
 
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
@@ -152,148 +201,83 @@ export default function ToolPage() {
       return;
     }
 
+    setIsReadingFile(true);
+    setOutputText("");
     setUploadedFile({
       name: file.name,
       size: file.size,
     });
 
-    setOutputText("");
-    setCopied(false);
+    try {
+      let extractedText = "";
 
-    /*
-     * TXT / MD
-     *
-     * Read locally.
-     * No backend.
-     * No AI.
-     */
-    if (
-      file.type === "text/plain" ||
-      file.name.toLowerCase().endsWith(".txt") ||
-      file.name.toLowerCase().endsWith(".md")
-    ) {
-      try {
-        const text = await file.text();
-
-        setInputText(text);
-      } catch (error) {
-        console.error("FILE READ ERROR:", error);
-
-        setUploadedFile(null);
-        setInputText("");
-
-        alert("Could not read this file.");
-
-        if (fileInputRef.current) {
-          fileInputRef.current.value = "";
-        }
-      }
-
-      return;
-    }
-
-    /*
-     * PDF / IMAGE
-     *
-     * Send ONLY to extraction/OCR endpoint.
-     *
-     * This does NOT generate, optimize,
-     * translate, summarize, or modify the content.
-     */
-    if (
-      file.type === "application/pdf" ||
-      file.type === "image/png" ||
-      file.type === "image/jpeg" ||
-      file.type === "image/jpg" ||
-      file.name.toLowerCase().endsWith(".pdf") ||
-      file.name.toLowerCase().endsWith(".png") ||
-      file.name.toLowerCase().endsWith(".jpg") ||
-      file.name.toLowerCase().endsWith(".jpeg")
-    ) {
-      setIsReadingFile(true);
-
-      try {
+      if (supportedTextFiles.includes(extension)) {
+        extractedText = await file.text();
+      } else if (extension === "docx") {
+        const result = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+        extractedText = result.value;
+      } else {
         const formData = new FormData();
-
         formData.append("file", file);
 
-        const response = await fetch(
-          `${apiUrl}/api/extract`,
-          {
-            method: "POST",
-            body: formData,
-          }
-        );
+        const response = await fetch(`${API_URL}/api/extract`, {
+          method: "POST",
+          body: formData,
+        });
 
         if (!response.ok) {
           const errorText = await response.text();
-
           throw new Error(
-            errorText || "Document extraction failed."
+            errorText || "Failed to extract text from the document."
           );
         }
 
         const data = await response.json();
 
-        if (
-          !data.extractedText ||
-          typeof data.extractedText !== "string"
-        ) {
+        if (!data.success) {
           throw new Error(
-            "No readable text was found in this document."
+            data.error || "Failed to extract text from the document."
           );
         }
 
-        /*
-         * IMPORTANT:
-         * This is the ONLY thing that happens after extraction.
-         *
-         * Put extracted text into Source Text.
-         * Do NOT call handleProcess().
-         */
-        setInputText(data.extractedText);
-
-      } catch (error: any) {
-        console.error("DOCUMENT EXTRACTION ERROR:", error);
-
-        setUploadedFile(null);
-        setInputText("");
-
-        alert(
-          error?.message ||
-            "Failed to read the document. Please try again."
-        );
-
-        if (fileInputRef.current) {
-          fileInputRef.current.value = "";
-        }
-      } finally {
-        setIsReadingFile(false);
+        extractedText = data.extractedText || "";
       }
 
-      return;
-    }
+      if (!extractedText.trim()) {
+        throw new Error(
+          "No readable text was found in the uploaded document."
+        );
+      }
 
-    /*
-     * Unsupported file
-     */
-    setUploadedFile(null);
-    setInputText("");
+      if (extractedText.length > MAX_TEXT_LENGTH) {
+        extractedText = extractedText.slice(0, MAX_TEXT_LENGTH);
 
-    alert(
-      "Unsupported file type. Please upload PDF, TXT, MD, JPG, JPEG, or PNG."
-    );
+        alert(
+          `The document contains more than ${MAX_TEXT_LENGTH.toLocaleString()} characters. The first ${MAX_TEXT_LENGTH.toLocaleString()} characters were loaded.`
+        );
+      }
 
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
+      setInputText(extractedText);
+    } catch (error: any) {
+      setUploadedFile(null);
+      setInputText("");
+
+      alert(
+        error?.message ||
+          "Failed to read the document. Please try again."
+      );
+
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    } finally {
+      setIsReadingFile(false);
     }
   };
 
   const clearUploadedFile = () => {
     setUploadedFile(null);
     setInputText("");
-    setOutputText("");
-    setCopied(false);
 
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -305,145 +289,90 @@ export default function ToolPage() {
     setOutputText("");
     setUploadedFile(null);
     setCopied(false);
+    setVersions([]);
+    setBrief("");
+    setErrorMessage("");
 
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
   };
 
-  useEffect(() => {
-    const link = document.createElement("link");
-
-    link.href =
-      "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&display=swap";
-
-    link.rel = "stylesheet";
-
-    document.head.appendChild(link);
-
-    return () => {
-      document.head.removeChild(link);
-    };
-  }, []);
-
-  /*
-   * AI PROCESSING
-   *
-   * This function ONLY runs when the user
-   * explicitly clicks the main action button.
-   */
   const handleProcess = async () => {
     if (!inputText.trim()) return;
 
+    if (inputText.length > MAX_TEXT_LENGTH) {
+      alert(
+        `Text too long. Maximum allowed is ${MAX_TEXT_LENGTH.toLocaleString()} characters.`
+      );
+      return;
+    }
+
     setIsProcessing(true);
-    setOutputText("");
-    setCopied(false);
+    setErrorMessage("");
 
     try {
-      /*
-       * TRANSLATION
-       *
-       * Explicit user action required.
-       */
-      if (selectedTool === "translate") {
-        if (inputText.length > 50000) {
-          throw new Error(
-            "Document is too large. Maximum supported text is 50,000 characters."
-          );
-        }
+      let response: Response;
 
-        const response = await fetch(
-          `${apiUrl}/api/translate`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              text: inputText,
-              targetLang: selectedLanguage,
-            }),
-          }
-        );
-
-        if (!response.ok) {
-          const errorText = await response.text();
-
-          throw new Error(
-            errorText || "Translation failed."
-          );
-        }
-
-        const data = await response.json();
-
-        if (
-          !data.translation ||
-          typeof data.translation !== "string"
-        ) {
-          throw new Error(
-            "The translation service returned no translation."
-          );
-        }
-
-        setOutputText(data.translation);
-
-        return;
-      }
-
-      /*
-       * ALL OTHER AI TOOLS
-       */
-      if (inputText.length > 10000) {
-        throw new Error(
-          "Text too long. Maximum is 10,000 characters."
-        );
-      }
-
-      const response = await fetch(
-        `${apiUrl}/api/ai`,
-        {
+      if (studio < 0 && selectedTool === "translate") {
+        response = await fetch(`${API_URL}/api/translate`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
             text: inputText,
-            tool: selectedTool,
+            targetLang: selectedLanguage,
+          }),
+        });
+      } else {
+        response = await fetch(`${API_URL}/api/ai`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            text: studio >= 0 ? `${creativeWorkflows[studio].task}\nCreative direction: ${brief}\nProject brief:\n${inputText}` : brief.trim() ? `Editorial requirements: ${brief}\n\nSource material:\n${inputText}` : inputText,
+            tool: studio >= 0 ? "expand" : selectedTool,
             tone:
               selectedTool === "tone"
                 ? selectedTone
                 : undefined,
-            contentType: selectedContentType,
-            email: "guest",
+            contentType: studio >= 0 ? contentTypes[0].id : selectedContentType,
           }),
-        }
-      );
+        });
+      }
 
       if (!response.ok) {
-        const errorText = await response.text();
-
+        const err = await response.text();
         throw new Error(
-          errorText || "Processing failed."
+          err || `Request failed with status ${response.status}`
         );
       }
 
       const data = await response.json();
 
-      if (!data.result) {
-        throw new Error(
-          "The AI service returned no result."
-        );
+      if (studio < 0 && selectedTool === "translate") {
+        if (!data.success || !data.translation) {
+          throw new Error(
+            data.error || "Translation failed."
+          );
+        }
+
+        setOutputText(data.translation);
+        setVersions(v => [data.translation, ...v].slice(0, 10));
+      } else {
+        if (!data.result) {
+          throw new Error(
+            data.error || "AI processing failed."
+          );
+        }
+
+        setOutputText(data.result);
+        setVersions(v => [data.result, ...v].slice(0, 10));
       }
-
-      setOutputText(data.result);
-
     } catch (error: any) {
-      console.error("PROCESSING ERROR:", error);
-
-      setOutputText(
-        error?.message ||
-          "Processing failed. Please try again."
-      );
+      setErrorMessage(error?.message || "Processing failed. Please try again.");
     } finally {
       setIsProcessing(false);
     }
@@ -452,338 +381,126 @@ export default function ToolPage() {
   const handleCopy = async () => {
     if (!outputText) return;
 
+    await navigator.clipboard.writeText(outputText);
+
+    setCopied(true);
+
+    setTimeout(() => {
+      setCopied(false);
+    }, 2000);
+  };
+
+  const handleExport = async (format: "txt" | "pdf" | "docx") => {
+    if (!outputText.trim()) return;
     try {
-      await navigator.clipboard.writeText(outputText);
-
-      setCopied(true);
-
-      setTimeout(() => {
-        setCopied(false);
-      }, 2000);
+      const filename = `NOAH-Ink-${selectedTool}-${Date.now()}`;
+      let blob: Blob;
+      if (format === "pdf") {
+        const pdf = new jsPDF({ unit: "mm", format: "a4" });
+        pdf.setFont("helvetica", "normal");
+        pdf.setFontSize(11);
+        let y = 22;
+        for (const paragraph of outputText.split(/\r?\n/)) {
+          const lines: string[] = pdf.splitTextToSize(paragraph || " ", 170);
+          for (const line of lines) {
+            if (y > 275) { pdf.addPage(); y = 22; }
+            pdf.text(line, 20, y);
+            y += 5.5;
+          }
+        }
+        blob = pdf.output("blob");
+      } else if (format === "docx") {
+        const doc = new Document({ sections: [{ children: outputText.split(/\r?\n/).map(line => new Paragraph({ children: [new TextRun(line)], spacing: { after: 120 } })) }] });
+        blob = await Packer.toBlob(doc);
+      } else {
+        blob = new Blob([outputText], { type: "text/plain;charset=utf-8" });
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${filename}.${format}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
-      console.error("COPY ERROR:", error);
+      alert(error instanceof Error ? error.message : "Export failed. Please try again.");
     }
   };
 
-  const handleExport = () => {
-    if (!outputText) return;
-
-    const blob = new Blob(
-      [outputText],
-      {
-        type: "text/plain;charset=utf-8",
-      }
-    );
-
-    const url = URL.createObjectURL(blob);
-
-    const link = document.createElement("a");
-
-    link.href = url;
-
-    link.download =
-      `NOAH-Commerce-${selectedTool}-${Date.now()}.txt`;
-
-    document.body.appendChild(link);
-
-    link.click();
-
-    document.body.removeChild(link);
-
-    URL.revokeObjectURL(url);
-  };
-
+  const busy = isProcessing || isReadingFile;
+  const action = "inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-[var(--studio-accent)] hover:bg-slate-100 disabled:opacity-40 transition-colors";
+  const field = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-[var(--studio-accent)]";
+  const words = (value: string) => value.trim() ? value.trim().split(/\s+/).length : 0;
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const studioIcons = [PenLine, Music2, Youtube, Film, Image, Megaphone];
+  const studioColors = ["#315d91", "#6242a6", "#a33c67", "#375b88", "#7952a1", "#326d78"];
+  const accent = studioColors[studio + 1];
+  const activeName = studio < 0 ? String((contentTypes.find(c => c.id === selectedContentType) as {label?:string;name?:string} | undefined)?.label || (contentTypes.find(c => c.id === selectedContentType) as {name?:string} | undefined)?.name || selectedContentType) : creativeWorkflows[studio].name;
   return (
-    <div className="min-h-screen bg-sky-50 p-6 text-slate-900 transition-colors duration-300">
-      <main className="max-w-6xl mx-auto space-y-6">
+    <main className="min-h-screen bg-[#e5f1fb] text-[#20263e]">
+      <div className="mx-auto max-w-[1320px] px-4 py-7 sm:px-8 lg:py-10">
+        <header className="relative isolate overflow-hidden rounded-[28px] bg-[#34215d] px-7 py-9 text-white sm:px-12 sm:py-12">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-36 h-[440px] w-[440px] rounded-full border-[70px] border-[#7054a8] opacity-40" />
+          <div aria-hidden="true" className="pointer-events-none absolute -bottom-52 right-24 h-[380px] w-[380px] rounded-full bg-[#516fa8] opacity-40" />
+          <div className="relative max-w-2xl"><p className="mb-4 flex items-center gap-2 text-xs font-semibold uppercase tracking-[.22em] text-[#d4c7f5]"><Sparkles size={16}/> NOAH Ink / Creative studio</p>
+          <h1 className="text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">Create. Publish. Promote.</h1>
+          <p className="mt-4 max-w-lg text-base leading-7 text-[#e1d9f3]">Develop your next song, video, visual identity or marketing campaign in one creative workspace.</p>
+          <a href="/contact" className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-semibold text-[#34215d] hover:bg-[#e9e0fa]">Request custom production <ArrowRight size={16}/></a></div>
+        </header>
+        <div className="mt-7 grid items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
+          <aside className="rounded-2xl bg-[#d7e7f7] p-3 shadow-sm" aria-label="Content types and studios">
+            <h2 className="px-3 py-3 text-sm font-semibold text-slate-700">Content types & studios</h2>
+            <div className="space-y-2">
+              {creativeWorkflows.map((item,i)=>{const Icon=studioIcons[i+1];const active=studio===i;return <button key={item.name} disabled={busy} aria-pressed={active} onClick={()=>{setStudio(i);setErrorMessage("");}} style={{backgroundColor:studioColors[i+1],outlineColor:studioColors[i+1]}} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-white transition-opacity hover:opacity-100 ${active?"outline outline-2 outline-offset-2 shadow-md":"opacity-85"}`}><Icon size={20} className="shrink-0"/><span className="flex-1 text-sm font-semibold">{item.name}</span>{active&&<CheckCircle size={17}/>}</button>})}
+              <div className="px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wider text-slate-600">Writing & documents</div>
+              {contentTypes.map(c=>{const active=studio<0&&selectedContentType===c.id;return <button key={c.id} disabled={busy} aria-pressed={active} onClick={()=>{setStudio(-1);setSelectedContentType(c.id);setErrorMessage("");}} style={active?{backgroundColor:studioColors[0]}:undefined} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium ${active?"text-white shadow-sm":"bg-white/65 text-[#315d91] hover:bg-white"}`}><PenLine size={16} className="shrink-0"/><span className="flex-1">{String((c as {label?:string;name?:string}).label || (c as {name?:string}).name || c.id)}</span>{active&&<CheckCircle size={16}/>}</button>})}
+            </div>
+          </aside>
+          <div className="min-w-0" style={{"--studio-accent":accent} as React.CSSProperties}>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold" style={{color:accent}}>{activeName}</span><div className="flex gap-2"><button onClick={()=>setHistoryOpen(!historyOpen)} className={action}><FileText size={16}/> History ({versions.length})</button><button disabled={busy} onClick={()=>{if ((!inputText&&!outputText)||window.confirm("Clear this workspace and its history?")) handleResetAll();}} className={action}>New project</button></div></div>
+        {historyOpen && <section className="mb-5 rounded-xl bg-[#d6e5f5] p-5"><h2 className="font-semibold">Session history</h2>{!versions.length&&<p className="mt-2 text-sm text-slate-500">No generated versions yet.</p>}{versions.map((v,i)=><div key={i} className="flex items-center gap-4 border-b border-slate-300 py-3"><span className="text-xs">V{versions.length-i}</span><p className="flex-1 truncate text-sm">{v}</p><button disabled={busy} className={action} onClick={()=>{setOutputText(v);setHistoryOpen(false);}}>Restore</button></div>)}</section>}
+        <section className="overflow-hidden rounded-2xl bg-[#f8fbff] shadow-[0_16px_50px_rgba(70,55,140,.09)]">
+          <div style={{backgroundColor:accent}} className="px-5 py-5 text-white sm:px-7"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold tracking-tight">{activeName}</h2><span className="text-xs text-white/90">{studio<0?"AI writing & editing":creativeWorkflows[studio].description}</span></div></div>
+          <fieldset disabled={busy} className="border-b border-slate-200 px-5 py-5 sm:px-7">
+            <div className="grid gap-4">
 
-        <ContentTypeSelector
-          selectedType={selectedContentType}
-          onSelect={setSelectedContentType}
-        />
-
-        {/* TOOL SELECTOR */}
-        <div className="bg-white/80 backdrop-blur border border-sky-100 rounded-2xl p-5 shadow-sm">
-          <h2 className="text-xs font-semibold text-sky-600 mb-3 uppercase tracking-wider">
-            Select a tool
-          </h2>
-
-          <div className="flex flex-wrap gap-2">
-            {tools.map((tool) => (
-              <ToolButton
-                key={tool.id}
-                tool={tool}
-                isSelected={selectedTool === tool.id}
-                onClick={() => {
-                  setSelectedTool(tool.id);
-                  setOutputText("");
-                  setCopied(false);
-                }}
-              />
-            ))}
+              <div>{studio<0&&selectedTool==="tone"?<ToneSelector tones={tones} selectedTone={selectedTone} onSelect={setSelectedTone}/>:studio<0&&selectedTool==="translate"?<LanguageSelector languages={languages} selectedLanguage={selectedLanguage} onSelect={setSelectedLanguage}/>:<><label htmlFor="brief" className="mb-2 block text-xs font-semibold text-[var(--studio-accent)]">Creative direction <span className="font-normal text-slate-500">(optional)</span></label><input id="brief" value={brief} maxLength={2000} onChange={e=>setBrief(e.target.value)} placeholder="Audience, objective or brand voice" className={field}/></>}</div>
+            </div>
+            <div className={`${studio>=0?"hidden":"mt-5 grid grid-cols-3 gap-2 sm:grid-cols-6"}`}>{tools.map(t=><button key={t.id} type="button" aria-pressed={selectedTool===t.id} onClick={()=>setSelectedTool(t.id)} className={`flex items-center justify-center gap-2 rounded-lg border px-2 py-3 text-sm font-medium transition-colors ${selectedTool===t.id?"border-transparent bg-[var(--studio-accent)] text-white shadow-sm":"border-slate-200 bg-[#f8f6ff] text-violet-800 hover:border-violet-300"}`}><t.icon size={16}/>{t.label}</button>)}</div>
+          </fieldset>
+          <div className="grid md:grid-cols-2">
+            <section className="min-w-0 border-b border-slate-200 md:border-b-0 md:border-r">
+              <div className="flex min-h-[64px] flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5"><div><label htmlFor="source" className="block text-sm font-semibold">{studio<0?"Original content":["Song idea & theme","Video topic & audience","Video concept","Artwork brief","Campaign brief"][studio]}</label><span className="text-xs text-slate-500">Your draft or source material</span></div><label className={`${action} cursor-pointer`}><Upload size={16}/> Import<input ref={fileInputRef} type="file" accept=".pdf,.docx,.txt,.md,.jpg,.jpeg,.png" onChange={handleFileUpload} disabled={busy} className="sr-only"/></label></div>
+              {uploadedFile&&<div className="flex items-center justify-between gap-2 bg-violet-50 px-5 py-2 text-xs text-violet-800"><span className="truncate">{uploadedFile.name}</span><button disabled={busy} onClick={clearUploadedFile} aria-label="Remove imported file"><X size={15}/></button></div>}
+              <textarea id="source" value={inputText} onChange={e=>setInputText(e.target.value)} maxLength={MAX_TEXT_LENGTH} disabled={busy} placeholder={studio<0?"Start with an idea, paste your content or import a document…":"Describe your project, audience, genre, brand and desired outcome…"} className="block min-h-[260px] w-full resize-y bg-[#f8fbff] px-6 py-6 text-[15px] leading-7 outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-[var(--studio-accent)]"/>
+              <div className="flex justify-between border-t border-slate-200 px-5 py-3 text-xs text-slate-500"><span>{words(inputText)} words</span><span>{inputText.length.toLocaleString()} / 50,000</span></div>
+            </section>
+            <section className="min-w-0 bg-[#f0f5fb]">
+              <div className="flex min-h-[64px] flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5"><div><label htmlFor="result" className="block text-sm font-semibold text-[var(--studio-accent)]">{studio<0?"Refined content":["Lyrics & arrangement","YouTube package","Script & storyboard","Artwork concepts","Marketing campaign"][studio]}</label><span className="text-xs text-slate-500">Review and edit your result</span></div><div className="flex"><button className={action} disabled={!outputText||busy} onClick={handleCopy}><Copy size={15}/>{copied?"Copied":"Copy"}</button><label className={action}><Download size={15}/><select aria-label="Export format" className="bg-transparent outline-none" disabled={!outputText.trim()||busy} value="" onChange={e=>{const format=e.target.value; if(format==="pdf"||format==="docx"||format==="txt") void handleExport(format);}}><option value="" disabled>Export</option><option value="pdf">PDF (.pdf)</option><option value="docx">Word (.docx)</option><option value="txt">Text (.txt)</option></select></label></div></div>
+              <textarea id="result" value={outputText} disabled={busy} onChange={e=>setOutputText(e.target.value)} placeholder={isProcessing?"Generating your content…":"Your generated content will appear here, ready to edit and export."} className="block min-h-[260px] w-full resize-y bg-transparent px-6 py-6 text-[15px] leading-7 outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-[var(--studio-accent)]"/>
+              <div className="flex items-center justify-between border-t border-slate-200 px-5 py-3 text-xs text-slate-500"><span>{words(outputText)} words</span><button disabled={busy||!outputText} className="font-medium text-[var(--studio-accent)] disabled:opacity-40" onClick={()=>{setInputText(outputText.slice(0,MAX_TEXT_LENGTH));setUploadedFile(null);}}>Use as source</button></div>
+            </section>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 bg-[#dce9f7] px-5 py-5 sm:px-7"><p className="text-xs text-slate-500">{isReadingFile?"Reading document…":isProcessing?"Processing your content…":"Review AI-generated content before publishing."}</p><button onClick={handleProcess} disabled={busy||!inputText.trim()||inputText.length+(brief.trim()&&selectedTool!=="translate"?brief.length+50:0)>MAX_TEXT_LENGTH} className="inline-flex min-w-[190px] items-center justify-center gap-3 rounded-lg bg-[var(--studio-accent)] px-6 py-3 text-sm font-semibold text-white shadow-[0_4px_12px_rgba(109,40,217,.2)] hover:brightness-90 disabled:opacity-50">{busy?<Loader2 size={17} className="animate-spin"/>:<ArrowRight size={17}/>} {busy?"Processing…":studio<0&&selectedTool==="translate"?"Translate content":studio>=0?["Generate lyrics","Generate YouTube package","Generate storyboard","Generate art concepts","Generate campaign"][studio]:"Generate content"}</button></div>
+          {errorMessage&&<p role="alert" className="border-t border-red-100 bg-red-50 px-5 py-3 text-sm text-red-800 break-words">{errorMessage}</p>}
+        </section>
+        {studio===3 && <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          <div className="bg-[var(--studio-accent)] px-6 py-4 text-white font-semibold">Cover & thumbnail maker</div>
+          <div className="grid gap-6 p-6 md:grid-cols-2"><div className="space-y-3">
+            <label className="block text-sm font-medium">Format<select className={field} value={artFormat} onChange={e=>setArtFormat(e.target.value)}><option value="square">Album cover · 3000 × 3000</option><option value="wide">YouTube thumbnail · 1280 × 720</option></select></label>
+            <label className="block text-sm font-medium">Title<input className={field} value={artTitle} maxLength={100} onChange={e=>setArtTitle(e.target.value)}/></label>
+            <label className="block text-sm font-medium">Artist or subtitle<input className={field} value={artSubtitle} maxLength={100} onChange={e=>setArtSubtitle(e.target.value)}/></label>
+            <label className="block text-sm font-medium">Background image (optional)<input className={field} type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setArtImage(e.target.files?.[0]||null)}/></label>
+            <button disabled={!artTitle.trim()||artBusy} onClick={()=>void renderArtwork()} className="rounded-lg bg-[var(--studio-accent)] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">{artBusy?"Rendering…":"Render artwork"}</button>
+            {artError&&<p role="alert" className="text-sm text-red-700">{artError}</p>}
+          </div><div className="flex flex-col items-center justify-center gap-3 rounded-xl bg-violet-50 p-4">{artPreview?<><img src={artPreview} alt="Rendered cover artwork" className="max-h-96 w-auto max-w-full object-contain"/><a href={artPreview} download="NOAH-Ink-artwork.png" className="font-semibold text-[var(--studio-accent)]">Download PNG</a></>:<p className="text-sm text-slate-600">Render your title and background to create a downloadable image.</p>}</div></div>
+        </section>
+        }
           </div>
         </div>
-
-        {/* TONE SELECTOR */}
-        {selectedTool === "tone" && (
-          <div className="bg-white/80 backdrop-blur border border-sky-100 rounded-2xl p-5 shadow-sm">
-            <ToneSelector
-              tones={tones}
-              selectedTone={selectedTone}
-              onSelect={setSelectedTone}
-            />
-          </div>
-        )}
-
-        {/* LANGUAGE SELECTOR */}
-        {selectedTool === "translate" && (
-          <div className="bg-white/80 backdrop-blur border border-sky-100 rounded-2xl p-5 shadow-sm">
-            <LanguageSelector
-              languages={languages}
-              selectedLanguage={selectedLanguage}
-              onSelect={setSelectedLanguage}
-            />
-          </div>
-        )}
-
-        <div className="grid md:grid-cols-2 gap-6">
-
-          {/* INPUT PANEL */}
-          <div className="bg-white border border-sky-200 rounded-2xl p-5 shadow-sm space-y-4 flex flex-col justify-between">
-
-            <div>
-
-              <div className="flex items-center justify-between mb-2">
-
-                <label className="text-sm font-medium text-slate-700">
-                  Source Text
-                </label>
-
-                <div className="flex items-center gap-2">
-
-                  {uploadedFile && (
-                    <div className="flex items-center gap-1 px-2 py-0.5 bg-sky-100 text-sky-800 rounded text-xs">
-
-                      <File className="w-3 h-3" />
-
-                      <span className="truncate max-w-[150px]">
-                        {uploadedFile.name}
-                      </span>
-
-                      <button
-                        onClick={clearUploadedFile}
-                        className="hover:text-red-500 ml-1"
-                        type="button"
-                        title="Remove uploaded file"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-
-                    </div>
-                  )}
-
-                  <span className="text-xs text-slate-400">
-                    {inputText.length} chars
-                  </span>
-
-                </div>
-
-              </div>
-
-              {/* SOURCE TEXT */}
-              <textarea
-                value={inputText}
-                onChange={(e) => {
-                  setInputText(e.target.value);
-
-                  /*
-                   * If the user manually edits the extracted
-                   * text, the file is still shown as uploaded.
-                   * No AI action happens automatically.
-                   */
-                }}
-                placeholder={
-                  selectedTool === "translate"
-                    ? "Upload a document or paste text to translate..."
-                    : "Upload a document or paste your product details here..."
-                }
-                className="w-full h-64 p-3 bg-sky-50/30 border border-sky-100 rounded-xl resize-none focus:outline-none focus:ring-2 focus:ring-sky-400 focus:bg-white transition-all text-sm"
-              />
-
-            </div>
-
-            {/* ACTIONS */}
-            <div className="flex items-center gap-2 pt-2">
-
-              {/* MAIN USER ACTION */}
-              <button
-                onClick={handleProcess}
-                disabled={
-                  isProcessing ||
-                  isReadingFile ||
-                  !inputText.trim()
-                }
-                className="flex-1 bg-sky-600 hover:bg-sky-700 disabled:bg-slate-200 disabled:text-slate-400 text-white rounded-xl py-2.5 font-medium flex items-center justify-center gap-2 transition-all shadow-sm text-sm"
-              >
-                {isProcessing
-                  ? selectedTool === "translate"
-                    ? "Translating..."
-                    : "Generating..."
-                  : selectedTool === "translate"
-                    ? "Translate Document"
-                    : "Generate Optimization"}
-
-                <ArrowRight className="w-4 h-4" />
-              </button>
-
-              {/* CLEAR */}
-              <button
-                onClick={handleResetAll}
-                title="Clear all fields"
-                type="button"
-                disabled={isProcessing || isReadingFile}
-                className="p-2.5 border border-sky-200 hover:bg-sky-100/50 disabled:opacity-50 text-slate-600 hover:text-slate-900 rounded-xl transition-all"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-
-              {/* UPLOAD */}
-              <label
-                className={`p-2.5 border border-sky-200 hover:bg-sky-100/50 text-slate-600 hover:text-slate-900 rounded-xl transition-all cursor-pointer ${
-                  isReadingFile || isProcessing
-                    ? "opacity-50 pointer-events-none"
-                    : ""
-                }`}
-                title="Upload document"
-              >
-                <Upload className="w-4 h-4" />
-
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  onChange={handleFileUpload}
-                  disabled={isReadingFile || isProcessing}
-                  accept=".pdf,.txt,.md,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg,text/plain,text/markdown"
-                  className="hidden"
-                />
-              </label>
-
-            </div>
-
-            {/* FILE STATUS */}
-            {isReadingFile ? (
-              <div className="flex items-center gap-2 text-xs text-sky-600">
-
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-
-                <span>
-                  Reading document... Your file will appear in Source Text when ready.
-                </span>
-
-              </div>
-            ) : uploadedFile ? (
-              <p className="text-[10px] text-slate-400">
-                   Translation supports up to 50,000 characters.
-              </p>
-            ) : (
-              <p className="text-[10px] text-slate-400">
-                Supports PDF, TXT, MD, JPG and PNG up to 10MB.
-              </p>
-            )}
-
-          </div>
-
-          {/* OUTPUT PANEL */}
-          <div className="bg-white border border-sky-200 rounded-2xl p-5 shadow-sm flex flex-col justify-between relative overflow-hidden">
-
-            <div>
-
-              <div className="flex items-center justify-between mb-2">
-
-                <label className="text-sm font-medium text-slate-700">
-                  {selectedTool === "translate"
-                    ? "Translated Results"
-                    : "Optimized Results"}
-                </label>
-
-                {outputText && (
-                  <div className="flex gap-1">
-
-                    <button
-                      onClick={handleCopy}
-                      type="button"
-                      className="p-1.5 hover:bg-sky-50 rounded text-slate-500 hover:text-sky-600 transition-all"
-                      title="Copy text"
-                    >
-                      {copied ? (
-                        <CheckCircle className="w-4 h-4 text-green-600" />
-                      ) : (
-                        <Copy className="w-4 h-4" />
-                      )}
-                    </button>
-
-                    <button
-                      onClick={handleExport}
-                      type="button"
-                      className="p-1.5 hover:bg-sky-50 rounded text-slate-500 hover:text-sky-600 transition-all"
-                      title="Download text"
-                    >
-                      <Download className="w-4 h-4" />
-                    </button>
-
-                  </div>
-                )}
-
-              </div>
-
-              {/* OUTPUT */}
-              {isProcessing ? (
-
-                <div className="w-full h-64 flex flex-col items-center justify-center bg-sky-50/20 border border-dashed border-sky-200 rounded-xl space-y-4">
-
-                  <div className="flex items-center gap-4 text-sky-500">
-
-                    <Loader2 className="w-6 h-6 animate-spin" />
-
-                    <Hourglass className="w-6 h-6 animate-bounce" />
-
-                    <Heart className="w-6 h-6 animate-pulse text-red-400" />
-
-                  </div>
-
-                  <p className="text-xs font-medium text-sky-600 animate-pulse tracking-wide">
-                    {selectedTool === "translate"
-                      ? "Translating your document..."
-                      : "Generating your optimized content..."}
-                  </p>
-
-                </div>
-
-              ) : (
-
-                <textarea
-                  readOnly
-                  value={outputText}
-                  placeholder={
-                    selectedTool === "translate"
-                      ? "Your translated document will appear here after you click Translate Document..."
-                      : "Your generated content will appear here after you click Generate Optimization..."
-                  }
-                  className="w-full h-64 p-3 bg-slate-50/50 border border-slate-100 rounded-xl resize-none focus:outline-none text-sm text-slate-700"
-                />
-
-              )}
-
-            </div>
-
-            <div className="text-[10px] text-slate-400 text-right pt-2 italic">
-              Powered by NOAH Commerce Engine
-            </div>
-
-          </div>
-
-        </div>
-      </main>
-    </div>
+        <p className="mt-6 text-right text-xs text-slate-500">Powered by SonicResume Group</p>
+      </div>
+    </main>
   );
 }
