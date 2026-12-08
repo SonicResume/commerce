@@ -74,18 +74,41 @@ export default function PricingPage() {
   setLoading(plan.planKey);
 
   try {
-    const BILLING_URL = import.meta.env.VITE_BILLING_URL;
+    await auth.authStateReady();
 
-    const res = await fetch(BILLING_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        price_id: plan.stripePriceId,
-        email: auth.currentUser?.email || "test@example.com",
-      }),
-    });
+    const user = auth.currentUser;
+
+    if (!user) {
+      window.location.href = "/login";
+      return;
+    }
+
+    await user.reload();
+
+    if (!user.emailVerified) {
+      throw new Error("Please verify your email before upgrading.");
+    }
+
+    const token = await user.getIdToken(true);
+
+    const BILLING_URL = (
+      import.meta.env.VITE_BILLING_URL ||
+      "https://billing-service-qorj.onrender.com"
+    ).replace(/\/+$/, "");
+
+    const res = await fetch(
+      `${BILLING_URL}/apps/noah-commerce/checkout`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          price_id: plan.stripePriceId,
+        }),
+      }
+    );
 
     const data = await res.json();
 
@@ -101,7 +124,7 @@ export default function PricingPage() {
 
   } catch (err) {
     console.error(err);
-    alert("Something went wrong starting checkout.");
+    alert(err instanceof Error ? err.message : "Checkout failed.");
   } finally {
     setLoading(null);
   }
@@ -182,6 +205,7 @@ export default function PricingPage() {
 
                   <button
                     onClick={() => checkout(plan)}
+                    disabled={loading !== null}
                     className="mt-8 w-full rounded-xl py-4 font-bold text-lg bg-purple-600 text-white hover:bg-purple-700 transition"
                   >
                     {loading === plan.planKey
