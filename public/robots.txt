@@ -13,4 +13,4 @@ Allow: /
 User-agent: *
 Allow: /
 
-Sitemap: https://noah-language.vercel.app//sitemap.xml
+Sitemap: https://noah-commerce.vercel.app/sitemap.xml

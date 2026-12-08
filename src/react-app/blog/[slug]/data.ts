@@ -1,4 +1,4 @@
-// D:\productboost\noah-language\src\react-app/blog/[slug]/data.ts
+// D:\productboost\noah-commerce\src\react-app/blog/[slug]/data.ts
 
 export interface ContentBlock {
   type: "paragraph" | "heading" | "spec_list" | "marketplace_cta";

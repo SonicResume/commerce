@@ -28,7 +28,7 @@ export default function LandingPage() {
 
           <p className="mt-6 max-w-md text-lg leading-relaxed text-[#617675]">
             Write smarter, market your business and bring
-            your creative projects to life with NOAH Ink.
+            your creative projects to life with NOAH Commerce.
           </p>
 
           <div className="mt-9 flex flex-wrap gap-4">
@@ -64,7 +64,7 @@ export default function LandingPage() {
                 <div className="rounded-lg bg-[#E0F0E8] p-2">
                   <PenLine size={18} className="text-[#398F83]" />
                 </div>
-                <span className="text-sm font-bold">NOAH Ink</span>
+                <span className="text-sm font-bold">NOAH Commerce</span>
               </div>
 
               <div className="flex gap-1.5">

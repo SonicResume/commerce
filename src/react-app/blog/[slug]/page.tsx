@@ -1,4 +1,4 @@
-// /mnt/d/productboost/noah-language/src/react-app/blog/[slug]/page.tsx
+// /mnt/d/productboost/noah-commerce/src/react-app/blog/[slug]/page.tsx
 "use strict";
 
 import { useState } from "react";
