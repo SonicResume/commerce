@@ -5,6 +5,7 @@ import Layout from "./pages/Layout";
 import LandingPage from "./pages/LandingPage";
 import Login from "./pages/Login"; 
 import Dashboard from "./pages/Dashboard";
+import CustomerDashboard from "./pages/CustomerDashboard";
 import AccountPage from "./pages/AccountPage";
 import Contact from "./pages/Contact";
 import Pricing from "./pages/Pricing";
@@ -27,12 +28,14 @@ export default function App() {
           <Route path="login" element={<Login />} />
           <Route path="signup" element={<Login />} /> 
           
-          <Route path="dashboard" element={<Dashboard />} />
+          <Route path="dashboard" element={<CustomerDashboard />} />
+          <Route path="tools" element={<Dashboard />} />
           <Route path="account" element={<AccountPage />} />
           <Route path="blog" element={<BlogPostPage />} />
           <Route path="blog/:slug" element={<BlogPostPage />} />
           <Route path="contact" element={<Contact />} />
           <Route path="pricing" element={<Pricing />} />
+          <Route path="success" element={<SuccessPage />} />
           <Route path="terms" element={<Terms />} />
           <Route path="privacy" element={<Privacy />} />
           <Route path="translate" element={<Translate />} />
