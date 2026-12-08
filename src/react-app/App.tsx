@@ -1,3 +1,4 @@
+import RequireMembership from "./components/RequireMembership";
 
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
@@ -24,8 +25,8 @@ export default function App() {
           <Route path="login" element={<Login />} />
           <Route path="signup" element={<Login />} />
 
-          <Route path="dashboard" element={<Dashboard />} />
-          <Route path="creative-studio" element={<CreativeStudio />} />
+          <Route path="dashboard" element={<RequireMembership><Dashboard /></RequireMembership>} />
+          <Route path="creative-studio" element={<RequireMembership><CreativeStudio /></RequireMembership>} />
 
           <Route path="blog" element={<BlogPostPage />} />
           <Route path="blog/:slug" element={<BlogPostPage />} />
