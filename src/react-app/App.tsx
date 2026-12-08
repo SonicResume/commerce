@@ -1,4 +1,5 @@
-import RequireMembership from "./components/RequireMembership";
+import PortalLayout from "./pages/PortalLayout";
+import RequireSignIn from "./components/RequireSignIn";
 
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
@@ -25,17 +26,23 @@ export default function App() {
           <Route path="login" element={<Login />} />
           <Route path="signup" element={<Login />} />
 
-          <Route path="dashboard" element={<RequireMembership><Dashboard /></RequireMembership>} />
-          <Route path="creative-studio" element={<RequireMembership><CreativeStudio /></RequireMembership>} />
+          
+          <Route path="creative-studio" element={<CreativeStudio />} />
 
           <Route path="blog" element={<BlogPostPage />} />
           <Route path="blog/:slug" element={<BlogPostPage />} />
           <Route path="contact" element={<Contact />} />
           <Route path="pricing" element={<Pricing />} />
           <Route path="success" element={<SuccessPage />} />
-          <Route path="account" element={<AccountPage />} />
+          
           <Route path="terms" element={<Terms />} />
           <Route path="privacy" element={<Privacy />} />
+        </Route>
+      
+        <Route element={<RequireSignIn><PortalLayout /></RequireSignIn>}>
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/account" element={<AccountPage />} />
+          <Route path="/support" element={<Contact />} />
         </Route>
       </Routes>
     </BrowserRouter>

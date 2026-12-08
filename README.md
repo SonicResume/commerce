@@ -1,102 +1,90 @@
-# 🚀 NOAH Commerce — Multi-Channel Transformation Hub
+# NOAH Commerce
 
-NOAH Commerce is a hyper-fast, multi-format content engineering workstation built using **Vite, React, and TypeScript** [1, 2]. Styled in an optimized **Light Sky-Blue & Pop Pink Fusion** aesthetic, the application provides a side-by-side workspace grid that ingests raw product catalog files or unstructured notes and instantly outputs store-ready, high-converting copy variants for multi-channel marketplaces.
+### Create. Promote. Sell.
 
----
+NOAH Commerce is an AI-powered business and creative workspace designed for entrepreneurs, businesses, marketers, musicians and digital content creators.
 
-## 📂 Core Project Architecture
+Developed by **SonicResume Group**, NOAH Commerce brings professional writing, creative development, document processing and marketing tools together in one integrated platform.
 
-The workspace strictly maintains an operational separation between static public assets and your application logic layer:
+## Features
 
-```text
-noah-commerce/
-├── public/                     # 🖼️ Static Core Assets (Served directly from root "/")
-│   ├── assets/
-│   │   └── og-image.png        # Search preview card & blog hero background banner
-│   └── logo.png                # Corporate brand symbol vector
-├── src/                        # 💻 Main Source Code Center
-│   └── react-app/
-│       ├── components/         # Unified global user interface modules
-│       │   ├── ContentTypeSelector.tsx
-│       │   ├── Navbar.tsx      # Fixed sky-blue/pink fusion gradient layout
-│       │   └── ToolButton.tsx
-│       ├── pages/              # Primary client-side application views
-│       │   ├── BlogPostPage.tsx
-│       │   ├── Contact.tsx     # Zero-backend form tracking matrix
-│       │   ├── Dashboard.tsx
-│       │   ├── LandingPage.tsx # High-energy, conversion-oriented gate
-│       │   └── Login.tsx       # Single-file tabbed login/signup wrapper
-│       ├── blog/
-│       │   └── [slug]/         # Flattened parameter processing core
-│       │       ├── data.ts     # Content blocks & Amazon marketplace conversion links
-│       │       └── page.tsx    # Hype-infused, navigation-free SEO blog layout
-│       ├── App.tsx             # React Router DOM layout engine
-│       └── firebase.ts         # Secure network initialization module
-├── package.json                # Project script execution entries
-├── tsconfig.json               # TypeScript path mapping parameters
-└── vite.config.ts              # Vite asset bundler orchestration definitions
-```
+### Business & Marketing
+- Product descriptions
+- Marketing campaigns
+- Professional business content
+- Social media content
+- Content rewriting and expansion
+- Grammar correction and tone adjustment
 
----
+### CreativeStudio
+- Original song lyric creation
+- YouTube content packages
+- Video storyboard development
+- Visual art concepts
+- Creative campaign development
 
-## 🛠️ Onboarding & Installation Checklist
+### Document Tools
+- AI-powered translation
+- PDF and image text extraction
+- Optical character recognition (OCR)
+- PDF and Microsoft Word exports
 
-Follow this command sequence inside your Ubuntu terminal window to stand up your environment locally:
+## Membership
 
-### 1. Ingest Core Dependencies
-Pull the unified package libraries (including `lucide-react` icons, router vectors, and third-party API dependencies) directly from the node registry:
+| Feature | Free | Commerce Pro |
+|---|---|---|
+| Monthly price | $0 | $19 |
+| Account access | Yes | Yes |
+| Platform preview | Yes | Yes |
+| Full AI tools | — | Yes |
+| CreativeStudio | — | Yes |
+| Document translation | — | Yes |
+| PDF and Word exports | — | Yes |
+
+**No credit packages. One simple monthly membership.**
+
+## Technology
+
+- React
+- TypeScript
+- Vite
+- Tailwind CSS
+- Firebase Authentication
+- Node.js and Express
+- Céline AI integration
+- Stripe centralized membership billing
+- Vercel frontend hosting
+- Render backend hosting
+
+## Local Development
+
 ```bash
 npm install
+npm run dev
 ```
 
-### 2. Configure Local Environment State Variables
-Create a `.env` file at your project's root folder boundary to link your secure API pathways safely:
-```env
-VITE_BACKEND_PORT=3003
-```
+### Production Build
 
----
-
-## ⚙️ Operational Command Reference Scripts
-
-Manage your compilation pipeline vectors using these pre-configured workspace controls:
-
-
-| Terminal Execution Script | Action Manifest | Target Endpoint |
-| :--- | :--- | :--- |
-| `npm run dev` | Spins up the local development hot-reloading loop | `http://localhost:5176/` |
-| `npm run build` | Compiles code directly into optimized vanilla assets | Outputs strictly to `/dist` |
-| `npm run preview` | Spins up a local execution shell to test the production bundle | Matches your local build allocation |
-
----
-
-## 💡 Troubleshooting & Build Optimization Flags
-
-If your deployment environment triggers warning flags during strict compiler checking rounds, use these standard flush options to clear state anomalies:
-
-### Clean Compile Cycle Flushes
-Wipe cached bundle mappings and force Vite to re-index all dependencies from a blank footprint slate:
 ```bash
-# Flush stale virtual records
-rm -rf dist node_modules/.vite
-
-# Run production compilation pipeline
 npm run build
 ```
 
-### Bypassing Strict Unused Local Variables
-If development tracking features flag active code lines as unused during strict mode parameters, alter the build entry script definitions inside your root **`package.json`** to process straight through to production packaging:
-```json
-"scripts": {
-  "dev": "vite",
-  "build": "vite build",
-  "preview": "vite preview"
-}
-```
+## Infrastructure
 
----
+NOAH Commerce integrates with the centralized NOAH ecosystem for authentication, membership management, billing and administrative reporting through the NOAH Command Center.
 
-## 🌍 Distribution License
-Private Intellectual Property. All distribution parameters, automation structures, and UI assets are locked under proprietary operational registry controls. Developed by the **Noah Elite Sync Team**.
-# noah-commerce
-# noah-commerce
+## Project Status
+
+Membership integration and production deployment are undergoing final verification and security testing.
+
+## Official Website
+
+https://noah-commerce.vercel.app
+
+## Developed by SonicResume Group
+
+https://www.sonicresume.com/
+
+**Where Originality Matters.**
+
+Copyright © 2026 SonicResume Group. All rights reserved.

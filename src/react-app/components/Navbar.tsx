@@ -1,7 +1,30 @@
 // src/react-app/components/Navbar.tsx
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { signOut, type User } from "firebase/auth";
+import { auth } from "../lib/firebase";
 
 export default function Navbar() {
+  const navigate = useNavigate();
+  const [user, setUser] = useState<User | null>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    return auth.onAuthStateChanged(currentUser => {
+      setUser(currentUser);
+      setReady(true);
+    });
+  }, []);
+
+  const logout = async () => {
+    try {
+      await signOut(auth);
+      navigate("/login");
+    } catch {
+      alert("Unable to sign out. Please try again.");
+    }
+  };
+
   return (
     <nav style={{
       display: "flex",
@@ -36,9 +59,17 @@ export default function Navbar() {
 
       {/* RIGHT ACTION BUTTON TRIGGER */}
       <div style={{ display: "flex", gap: "15px", flexShrink: 0 }}>
-        <Link to="/login" style={{ textDecoration: "none" }}>
-          <button style={button}>Start Free</button>
-        </Link>
+        {ready && (user ? (
+          <div style={{display:"flex", gap:"14px", alignItems:"center", flexWrap:"wrap"}}>
+            <Link to="/dashboard" style={link}>Dashboard</Link>
+            <Link to="/account" style={link}>My Account</Link>
+            <button onClick={logout} style={button}>Sign Out</button>
+          </div>
+        ) : (
+          <Link to="/login" style={{...button, textDecoration:"none"}}>
+            Start Free / Sign In
+          </Link>
+        ))}
       </div>
 
     </nav>

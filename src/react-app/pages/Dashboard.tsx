@@ -38,13 +38,13 @@ const tools = [
     id: "rewrite" as Tool,
     label: "Optimize",
     icon: RefreshCw,
-    description: "Improve product description",
+    description: "Improve clarity and flow without inventing facts",
   },
   {
     id: "expand" as Tool,
     label: "Expand",
     icon: Expand,
-    description: "Add more product details",
+    description: "Expand the selected content using supplied facts",
   },
   {
     id: "summarize" as Tool,
@@ -122,6 +122,10 @@ const API_URL =
   "https://my-backend-1-qdhh.onrender.com";
 
 const creativeWorkflows = [
+  { name: "Product Launch Kit",
+    description: "Complete product sales and marketing package",
+    task: "Create a complete product launch package including product title, sales description, SEO keywords, marketplace listing, Facebook and Instagram advertisements, promotional email, flyer copy, video script and a seven-day launch schedule. Use supplied product facts only. Do not invent prices, reviews or claims." },
+
   { name: "Music & lyrics", description: "Original lyrics, song structure and production direction", task: "Create original lyrics with verse, chorus and bridge, plus genre, tempo, arrangement and vocal production notes. Do not imitate existing lyrics." },
   { name: "YouTube launch", description: "A complete video publishing and promotion package", task: "Produce five searchable titles, a complete video description, relevant tags, thumbnail text, a pinned comment, a short trailer script and three social posts. Do not invent links or claims." },
   { name: "Video production", description: "Scripts, shot lists and production plans", task: "Create a timed script, scene-by-scene storyboard, shot list, voiceover, on-screen text and editing notes." },
@@ -129,7 +133,36 @@ const creativeWorkflows = [
   { name: "Marketing campaign", description: "Coordinated ads, emails and social content", task: "Create a campaign strategy, audience segments, offer, landing page copy, three ads, three emails, seven social posts and a publishing schedule. Flag assumptions and avoid invented testimonials." },
 ];
 
+const serviceFields: Record<string, string[]> = {
+  "product launch kit": [
+    "Product name", "Price", "Features and benefits",
+    "Target audience", "Sales platforms", "Brand style"
+  ],
+  "music & lyrics": [
+    "Song title or theme", "Genre", "Mood",
+    "Language", "Vocal style", "Tempo"
+  ],
+  "youtube launch": [
+    "Video title", "Channel name", "Video subject",
+    "Target audience", "Video category"
+  ],
+  "video production": [
+    "Video concept", "Duration", "Visual style",
+    "Target audience", "Voiceover requirements"
+  ],
+  "artwork direction": [
+    "Artwork subject", "Artistic style", "Colours",
+    "Dimensions", "Text or title"
+  ],
+  "marketing campaign": [
+    "Business name", "Product or service",
+    "Target audience", "Marketing platform",
+    "Campaign objective", "Brand voice"
+  ]
+};
+
 export default function ToolPage() {
+  const [details, setDetails] = useState<Record<string, string>>({});
   const [studio, setStudio] = useState(-1);
   const [artTitle, setArtTitle] = useState("");
   const [artSubtitle, setArtSubtitle] = useState("");
@@ -314,6 +347,7 @@ export default function ToolPage() {
     setCopied(false);
     setVersions([]);
     setBrief("");
+    setDetails({});
     setErrorMessage("");
 
     if (fileInputRef.current) {
@@ -321,13 +355,46 @@ export default function ToolPage() {
     }
   };
 
-  const handleProcess = async () => {
-    if (!inputText.trim()) return;
+  const categoryName = String(
+    (contentTypes.find(c => c.id === selectedContentType) as {label?: string; name?: string} | undefined)?.label || (contentTypes.find(c => c.id === selectedContentType) as {name?: string} | undefined)?.name
+    || selectedContentType
+  );
 
-    if (inputText.length > MAX_TEXT_LENGTH) {
-      alert(
-        `Text too long. Maximum allowed is ${MAX_TEXT_LENGTH.toLocaleString()} characters.`
-      );
+  const projectDetails = Object.entries(details)
+    .filter(([, value]) => value.trim())
+    .map(([key, value]) => `${key}: ${value}`)
+    .join("\\n");
+
+  const requestText = studio >= 0
+    ? [
+        `Selected service: ${creativeWorkflows[studio].name}`,
+        `Required output: ${creativeWorkflows[studio].task}`,
+        projectDetails,
+        brief ? `Additional instructions: ${brief}` : "",
+        inputText ? `Source material: ${inputText}` : "",
+        "Use supplied facts only. Never invent customer reviews."
+      ].filter(Boolean).join("\\n\\n")
+    : selectedTool === "grammar" || selectedTool === "translate"
+      ? inputText
+      : [
+          `Content category: ${categoryName}`,
+          `Requested action: ${tools.find(t => t.id === selectedTool)?.description}`,
+          brief ? `Additional instructions: ${brief}` : "",
+          `Source material: ${inputText}`
+        ].filter(Boolean).join("\\n\\n");
+
+  const hasContent = Boolean(
+    inputText.trim() || (studio >= 0 && projectDetails.trim())
+  );
+
+  const requestLimit =
+    studio < 0 && selectedTool === "translate" ? 50000 : 5000;
+
+  const handleProcess = async () => {
+    if (!hasContent) return;
+
+    if (requestText.length > requestLimit) {
+      setErrorMessage(`Maximum request length is ${requestLimit.toLocaleString()} characters.`);
       return;
     }
 
@@ -355,19 +422,20 @@ export default function ToolPage() {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            text: studio >= 0 ? `${creativeWorkflows[studio].task}\nCreative direction: ${brief}\nProject brief:\n${inputText}` : brief.trim() ? `Editorial requirements: ${brief}\n\nSource material:\n${inputText}` : inputText,
+            text: requestText,
             tool: studio >= 0 ? "expand" : selectedTool,
             tone:
-              selectedTool === "tone"
+              studio < 0 && selectedTool === "tone"
                 ? selectedTone
                 : undefined,
-            contentType: studio >= 0 ? contentTypes[0].id : selectedContentType,
+            contentType: studio >= 0 ? creativeWorkflows[studio].name : selectedTool === "grammar" ? "Grammar correction only" : categoryName,
           }),
         });
       }
 
       if (!response.ok) {
-        const err = await response.text();
+        const body = await response.json().catch(() => ({}));
+        const err = body.error || body.detail;
         throw new Error(
           err || `Request failed with status ${response.status}`
         );
@@ -385,7 +453,7 @@ export default function ToolPage() {
         setOutputText(data.translation);
         setVersions(v => [data.translation, ...v].slice(0, 10));
       } else {
-        if (!data.result) {
+        if (!data.result || data.result === "AI failed safely") {
           throw new Error(
             data.error || "AI processing failed."
           );
@@ -416,7 +484,7 @@ export default function ToolPage() {
   const handleExport = async (format: "txt" | "pdf" | "docx") => {
     if (!outputText.trim()) return;
     try {
-      const filename = `NOAH-Ink-${selectedTool}-${Date.now()}`;
+      const filename = `NOAH-Commerce-${selectedTool}-${Date.now()}`;
       let blob: Blob;
       if (format === "pdf") {
         const pdf = new jsPDF({ unit: "mm", format: "a4" });
@@ -456,8 +524,8 @@ export default function ToolPage() {
   const field = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-[var(--studio-accent)]";
   const words = (value: string) => value.trim() ? value.trim().split(/\s+/).length : 0;
   const [historyOpen, setHistoryOpen] = useState(false);
-  const studioIcons = [PenLine, Music2, Youtube, Film, Image, Megaphone];
-  const studioColors = ["#315d91", "#6242a6", "#a33c67", "#375b88", "#7952a1", "#326d78"];
+  const studioIcons = [PenLine, Sparkles, Music2, Youtube, Film, Image, Megaphone];
+  const studioColors = ["#315d91", "#16794b", "#6242a6", "#a33c67", "#375b88", "#7952a1", "#326d78"];
   const accent = studioColors[studio + 1];
   const activeName = studio < 0 ? String((contentTypes.find(c => c.id === selectedContentType) as {label?:string;name?:string} | undefined)?.label || (contentTypes.find(c => c.id === selectedContentType) as {name?:string} | undefined)?.name || selectedContentType) : creativeWorkflows[studio].name;
   return (
@@ -466,7 +534,7 @@ export default function ToolPage() {
         <header className="relative isolate overflow-hidden rounded-[28px] bg-[#34215d] px-7 py-9 text-white sm:px-12 sm:py-12">
           <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-36 h-[440px] w-[440px] rounded-full border-[70px] border-[#7054a8] opacity-40" />
           <div aria-hidden="true" className="pointer-events-none absolute -bottom-52 right-24 h-[380px] w-[380px] rounded-full bg-[#516fa8] opacity-40" />
-          <div className="relative max-w-2xl"><p className="mb-4 flex items-center gap-2 text-xs font-semibold uppercase tracking-[.22em] text-[#d4c7f5]"><Sparkles size={16}/> NOAH Ink / Creative studio</p>
+          <div className="relative max-w-2xl"><p className="mb-4 flex items-center gap-2 text-xs font-semibold uppercase tracking-[.22em] text-[#d4c7f5]"><Sparkles size={16}/> NOAH Commerce / Creative studio</p>
           <h1 className="text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">Create. Publish. Promote.</h1>
           <p className="mt-4 max-w-lg text-base leading-7 text-[#e1d9f3]">Develop your next song, video, visual identity or marketing campaign in one creative workspace.</p>
           <a href="/contact" className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-semibold text-[#34215d] hover:bg-[#e9e0fa]">Request custom production <ArrowRight size={16}/></a></div>
@@ -475,9 +543,9 @@ export default function ToolPage() {
           <aside className="rounded-2xl bg-[#d7e7f7] p-3 shadow-sm" aria-label="Content types and studios">
             <h2 className="px-3 py-3 text-sm font-semibold text-slate-700">Content types & studios</h2>
             <div className="space-y-2">
-              {creativeWorkflows.map((item,i)=>{const Icon=studioIcons[i+1];const active=studio===i;return <button key={item.name} disabled={busy} aria-pressed={active} onClick={()=>{setStudio(i);setErrorMessage("");}} style={{backgroundColor:studioColors[i+1],outlineColor:studioColors[i+1]}} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-white transition-opacity hover:opacity-100 ${active?"outline outline-2 outline-offset-2 shadow-md":"opacity-85"}`}><Icon size={20} className="shrink-0"/><span className="flex-1 text-sm font-semibold">{item.name}</span>{active&&<CheckCircle size={17}/>}</button>})}
+              {creativeWorkflows.map((item,i)=>{const Icon=studioIcons[i+1];const active=studio===i;return <button key={item.name} disabled={busy} aria-pressed={active} onClick={()=>{setStudio(i);setDetails({});setBrief("");setErrorMessage("");}} style={{backgroundColor:studioColors[i+1],outlineColor:studioColors[i+1]}} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-white transition-opacity hover:opacity-100 ${active?"outline outline-2 outline-offset-2 shadow-md":"opacity-85"}`}><Icon size={20} className="shrink-0"/><span className="flex-1 text-sm font-semibold">{item.name}<small className="ml-2 opacity-80">Pro</small></span>{active&&<CheckCircle size={17}/>}</button>})}
               <div className="px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wider text-slate-600">Writing & documents</div>
-              {contentTypes.map(c=>{const active=studio<0&&selectedContentType===c.id;return <button key={c.id} disabled={busy} aria-pressed={active} onClick={()=>{setStudio(-1);setSelectedContentType(c.id);setErrorMessage("");}} style={active?{backgroundColor:studioColors[0]}:undefined} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium ${active?"text-white shadow-sm":"bg-white/65 text-[#315d91] hover:bg-white"}`}><PenLine size={16} className="shrink-0"/><span className="flex-1">{String((c as {label?:string;name?:string}).label || (c as {name?:string}).name || c.id)}</span>{active&&<CheckCircle size={16}/>}</button>})}
+              {contentTypes.map(c=>{const active=studio<0&&selectedContentType===c.id;return <button key={c.id} disabled={busy} aria-pressed={active} onClick={()=>{setStudio(-1);setSelectedContentType(c.id);setDetails({});setBrief("");setErrorMessage("");}} style={active?{backgroundColor:studioColors[0]}:undefined} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium ${active?"text-white shadow-sm":"bg-white/65 text-[#315d91] hover:bg-white"}`}><PenLine size={16} className="shrink-0"/><span className="flex-1">{String((c as {label?:string;name?:string}).label || (c as {name?:string}).name || c.id)}</span>{active&&<CheckCircle size={16}/>}</button>})}
             </div>
           </aside>
           <div className="min-w-0" style={{"--studio-accent":accent} as React.CSSProperties}>
@@ -487,28 +555,47 @@ export default function ToolPage() {
           <div style={{backgroundColor:accent}} className="px-5 py-5 text-white sm:px-7"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold tracking-tight">{activeName}</h2><span className="text-xs text-white/90">{studio<0?"AI writing & editing":creativeWorkflows[studio].description}</span></div></div>
           <fieldset disabled={busy} className="border-b border-slate-200 px-5 py-5 sm:px-7">
             <div className="grid gap-4">
+              {studio >= 0 && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {(serviceFields[creativeWorkflows[studio].name.toLowerCase()] || []).map(name => (
+                    <label key={name} className="block text-sm font-medium">
+                      {name}
+                      <input
+                        className={field}
+                        value={details[name] || ""}
+                        maxLength={250}
+                        placeholder={`Enter ${name.toLowerCase()}`}
+                        onChange={e => setDetails(previous => ({
+                          ...previous,
+                          [name]: e.target.value
+                        }))}
+                      />
+                    </label>
+                  ))}
+                </div>
+              )}
 
               <div>{studio<0&&selectedTool==="tone"?<ToneSelector tones={tones} selectedTone={selectedTone} onSelect={setSelectedTone}/>:studio<0&&selectedTool==="translate"?<LanguageSelector languages={languages} selectedLanguage={selectedLanguage} onSelect={setSelectedLanguage}/>:<><label htmlFor="brief" className="mb-2 block text-xs font-semibold text-[var(--studio-accent)]">Creative direction <span className="font-normal text-slate-500">(optional)</span></label><input id="brief" value={brief} maxLength={2000} onChange={e=>setBrief(e.target.value)} placeholder="Audience, objective or brand voice" className={field}/></>}</div>
             </div>
-            <div className={`${studio>=0?"hidden":"mt-5 grid grid-cols-3 gap-2 sm:grid-cols-6"}`}>{tools.map(t=><button key={t.id} type="button" aria-pressed={selectedTool===t.id} onClick={()=>setSelectedTool(t.id)} className={`flex items-center justify-center gap-2 rounded-lg border px-2 py-3 text-sm font-medium transition-colors ${selectedTool===t.id?"border-transparent bg-[var(--studio-accent)] text-white shadow-sm":"border-slate-200 bg-[#f8f6ff] text-violet-800 hover:border-violet-300"}`}><t.icon size={16}/>{t.label}</button>)}</div>
+            <div className={`${studio>=0?"hidden":"mt-5 grid grid-cols-3 gap-2 sm:grid-cols-6"}`}>{tools.map(t=><button key={t.id} type="button" aria-pressed={selectedTool===t.id} onClick={()=>setSelectedTool(t.id)} className={`flex items-center justify-center gap-2 rounded-lg border px-2 py-3 text-sm font-medium transition-colors ${selectedTool===t.id?"border-transparent bg-[var(--studio-accent)] text-white shadow-sm":"border-slate-200 bg-[#f8f6ff] text-violet-800 hover:border-violet-300"}`}><t.icon size={16}/><span>{t.label}<small className="block text-[10px]">{["rewrite","grammar"].includes(t.id)?"Free / Pro":"Pro"}</small></span></button>)}</div>
           </fieldset>
           <div className="grid md:grid-cols-2">
             <section className="min-w-0 border-b border-slate-200 md:border-b-0 md:border-r">
-              <div className="flex min-h-[64px] flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5"><div><label htmlFor="source" className="block text-sm font-semibold">{studio<0?"Original content":["Song idea & theme","Video topic & audience","Video concept","Artwork brief","Campaign brief"][studio]}</label><span className="text-xs text-slate-500">Your draft or source material</span></div><label className={`${action} cursor-pointer`}><Upload size={16}/> Import<input ref={fileInputRef} type="file" accept=".pdf,.docx,.txt,.md,.jpg,.jpeg,.png" onChange={handleFileUpload} disabled={busy} className="sr-only"/></label></div>
+              <div className="flex min-h-[64px] flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5"><div><label htmlFor="source" className="block text-sm font-semibold">{studio<0?`${activeName} — source text`:["Product details, price & audience", "Song idea & theme","Video topic & audience","Video concept","Artwork brief","Campaign brief"][studio]}</label><span className="text-xs text-slate-500">Your draft or source material</span></div><label className={`${action} cursor-pointer`}><Upload size={16}/> Import<input ref={fileInputRef} type="file" accept=".pdf,.docx,.txt,.md,.jpg,.jpeg,.png" onChange={handleFileUpload} disabled={busy} className="sr-only"/></label></div>
               {uploadedFile&&<div className="flex items-center justify-between gap-2 bg-violet-50 px-5 py-2 text-xs text-violet-800"><span className="truncate">{uploadedFile.name}</span><button disabled={busy} onClick={clearUploadedFile} aria-label="Remove imported file"><X size={15}/></button></div>}
               <textarea id="source" value={inputText} onChange={e=>setInputText(e.target.value)} maxLength={MAX_TEXT_LENGTH} disabled={busy} placeholder={studio<0?"Start with an idea, paste your content or import a document…":"Describe your project, audience, genre, brand and desired outcome…"} className="block min-h-[260px] w-full resize-y bg-[#f8fbff] px-6 py-6 text-[15px] leading-7 outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-[var(--studio-accent)]"/>
-              <div className="flex justify-between border-t border-slate-200 px-5 py-3 text-xs text-slate-500"><span>{words(inputText)} words</span><span>{inputText.length.toLocaleString()} / 50,000</span></div>
+              <div className="flex justify-between border-t border-slate-200 px-5 py-3 text-xs text-slate-500"><span>{words(inputText)} words</span><span>{requestText.length.toLocaleString()} / {requestLimit.toLocaleString()} request characters</span></div>
             </section>
             <section className="min-w-0 bg-[#f0f5fb]">
-              <div className="flex min-h-[64px] flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5"><div><label htmlFor="result" className="block text-sm font-semibold text-[var(--studio-accent)]">{studio<0?"Refined content":["Lyrics & arrangement","YouTube package","Script & storyboard","Artwork concepts","Marketing campaign"][studio]}</label><span className="text-xs text-slate-500">Review and edit your result</span></div><div className="flex"><button className={action} disabled={!outputText||busy} onClick={handleCopy}><Copy size={15}/>{copied?"Copied":"Copy"}</button><label className={action}><Download size={15}/><select aria-label="Export format" className="bg-transparent outline-none" disabled={!outputText.trim()||busy} value="" onChange={e=>{const format=e.target.value; if(format==="pdf"||format==="docx"||format==="txt") void handleExport(format);}}><option value="" disabled>Export</option><option value="pdf">PDF (.pdf)</option><option value="docx">Word (.docx)</option><option value="txt">Text (.txt)</option></select></label></div></div>
+              <div className="flex min-h-[64px] flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5"><div><label htmlFor="result" className="block text-sm font-semibold text-[var(--studio-accent)]">{studio<0?`${tools.find(t => t.id === selectedTool)?.label} result`:["Complete product launch package", "Lyrics & arrangement","YouTube package","Script & storyboard","Artwork concepts","Marketing campaign"][studio]}</label><span className="text-xs text-slate-500">Review and edit your result</span></div><div className="flex"><button className={action} disabled={!outputText||busy} onClick={handleCopy}><Copy size={15}/>{copied?"Copied":"Copy"}</button><label className={action}><Download size={15}/><select aria-label="Export format" className="bg-transparent outline-none" disabled={!outputText.trim()||busy} value="" onChange={e=>{const format=e.target.value; if(format==="pdf"||format==="docx"||format==="txt") void handleExport(format);}}><option value="" disabled>Export</option><option value="pdf">PDF (.pdf)</option><option value="docx">Word (.docx)</option><option value="txt">Text (.txt)</option></select></label></div></div>
               <textarea id="result" value={outputText} disabled={busy} onChange={e=>setOutputText(e.target.value)} placeholder={isProcessing?"Generating your content…":"Your generated content will appear here, ready to edit and export."} className="block min-h-[260px] w-full resize-y bg-transparent px-6 py-6 text-[15px] leading-7 outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-[var(--studio-accent)]"/>
               <div className="flex items-center justify-between border-t border-slate-200 px-5 py-3 text-xs text-slate-500"><span>{words(outputText)} words</span><button disabled={busy||!outputText} className="font-medium text-[var(--studio-accent)] disabled:opacity-40" onClick={()=>{setInputText(outputText.slice(0,MAX_TEXT_LENGTH));setUploadedFile(null);}}>Use as source</button></div>
             </section>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 bg-[#dce9f7] px-5 py-5 sm:px-7"><p className="text-xs text-slate-500">{isReadingFile?"Reading document…":isProcessing?"Processing your content…":"Review AI-generated content before publishing."}</p><button onClick={handleProcess} disabled={busy||!inputText.trim()||inputText.length+(brief.trim()&&selectedTool!=="translate"?brief.length+50:0)>MAX_TEXT_LENGTH} className="inline-flex min-w-[190px] items-center justify-center gap-3 rounded-lg bg-[var(--studio-accent)] px-6 py-3 text-sm font-semibold text-white shadow-[0_4px_12px_rgba(109,40,217,.2)] hover:brightness-90 disabled:opacity-50">{busy?<Loader2 size={17} className="animate-spin"/>:<ArrowRight size={17}/>} {busy?"Processing…":studio<0&&selectedTool==="translate"?"Translate content":studio>=0?["Generate lyrics","Generate YouTube package","Generate storyboard","Generate art concepts","Generate campaign"][studio]:"Generate content"}</button></div>
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 bg-[#dce9f7] px-5 py-5 sm:px-7"><p className="text-xs text-slate-500">{isReadingFile?"Reading document…":isProcessing?"Processing your content…":"Review AI-generated content before publishing."}</p><button onClick={handleProcess} disabled={busy||!hasContent||requestText.length>requestLimit} className="inline-flex min-w-[190px] items-center justify-center gap-3 rounded-lg bg-[var(--studio-accent)] px-6 py-3 text-sm font-semibold text-white shadow-[0_4px_12px_rgba(109,40,217,.2)] hover:brightness-90 disabled:opacity-50">{busy?<Loader2 size={17} className="animate-spin"/>:<ArrowRight size={17}/>} {busy?"Processing…":studio<0&&selectedTool==="translate"?"Translate content":studio>=0?["Generate launch kit", "Generate lyrics","Generate YouTube package","Generate storyboard","Generate art concepts","Generate campaign"][studio]:`${tools.find(t => t.id === selectedTool)?.label} content`}</button></div>
           {errorMessage&&<p role="alert" className="border-t border-red-100 bg-red-50 px-5 py-3 text-sm text-red-800 break-words">{errorMessage}</p>}
         </section>
-        {studio===3 && <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        {studio>=0 && creativeWorkflows[studio].name.toLowerCase()==="artwork direction" && <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white">
           <div className="bg-[var(--studio-accent)] px-6 py-4 text-white font-semibold">Cover & thumbnail maker</div>
           <div className="grid gap-6 p-6 md:grid-cols-2"><div className="space-y-3">
             <label className="block text-sm font-medium">Format<select className={field} value={artFormat} onChange={e=>setArtFormat(e.target.value)}><option value="square">Album cover · 3000 × 3000</option><option value="wide">YouTube thumbnail · 1280 × 720</option></select></label>
@@ -517,7 +604,7 @@ export default function ToolPage() {
             <label className="block text-sm font-medium">Background image (optional)<input className={field} type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setArtImage(e.target.files?.[0]||null)}/></label>
             <button disabled={!artTitle.trim()||artBusy} onClick={()=>void renderArtwork()} className="rounded-lg bg-[var(--studio-accent)] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">{artBusy?"Rendering…":"Render artwork"}</button>
             {artError&&<p role="alert" className="text-sm text-red-700">{artError}</p>}
-          </div><div className="flex flex-col items-center justify-center gap-3 rounded-xl bg-violet-50 p-4">{artPreview?<><img src={artPreview} alt="Rendered cover artwork" className="max-h-96 w-auto max-w-full object-contain"/><a href={artPreview} download="NOAH-Ink-artwork.png" className="font-semibold text-[var(--studio-accent)]">Download PNG</a></>:<p className="text-sm text-slate-600">Render your title and background to create a downloadable image.</p>}</div></div>
+          </div><div className="flex flex-col items-center justify-center gap-3 rounded-xl bg-violet-50 p-4">{artPreview?<><img src={artPreview} alt="Rendered cover artwork" className="max-h-96 w-auto max-w-full object-contain"/><a href={artPreview} download="NOAH-Commerce-artwork.png" className="font-semibold text-[var(--studio-accent)]">Download PNG</a></>:<p className="text-sm text-slate-600">Render your title and background to create a downloadable image.</p>}</div></div>
         </section>
         }
           </div>

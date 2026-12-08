@@ -7,7 +7,7 @@ const plans = [
     planKey: "free",
     price: 0,
     desc: "Explore NOAH Commerce.",
-    stripePriceId: null,
+
     features: [
       "Free account",
       "Platform preview",
@@ -18,7 +18,7 @@ const plans = [
     planKey: "pro",
     price: 19,
     desc: "Create. Promote. Sell.",
-    stripePriceId: "price_1TbF9BPE4wCsfg732ScUJfmc",
+
     features: [
       "Full Commerce tool access",
       "CreativeStudio",
@@ -52,9 +52,7 @@ export default function PricingPage() {
 
     await user.reload();
 
-    if (!user.emailVerified) {
-      throw new Error("Please verify your email before upgrading.");
-    }
+    
 
     const token = await user.getIdToken(true);
 
@@ -72,7 +70,7 @@ export default function PricingPage() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          price_id: plan.stripePriceId,
+          
         }),
       }
     );
