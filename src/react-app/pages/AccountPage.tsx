@@ -94,6 +94,31 @@ export default function AccountPage() {
     }
   };
 
+  const manageBilling = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+
+    try {
+      const data = await billingRequest("portal", "POST");
+      const url = new URL(data.url);
+
+      if (url.origin !== "https://billing.stripe.com") {
+        throw new Error("Invalid billing destination.");
+      }
+
+      window.location.assign(url.href);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to open billing portal."
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const cancel = async () => {
     if (!window.confirm("Cancel renewal at the end of your billing period?")) return;
     const uid = auth.currentUser?.uid;
@@ -187,6 +212,14 @@ export default function AccountPage() {
                 ? "Your membership ends at the close of your billing period."
                 : "Your premium membership is active."}
             </p>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={manageBilling}
+              className="block rounded-lg bg-[#315e42] px-6 py-3 font-semibold text-white hover:bg-[#244832] disabled:opacity-50">
+              Manage Billing
+            </button>
+
             {!membership.cancelAtPeriodEnd && (
               <button disabled={busy} onClick={cancel}
                 className="text-sm text-red-700 underline">
