@@ -1,3 +1,4 @@
+import { auth } from "@/react-app/lib/firebase";
 import { jsPDF } from "jspdf";
 import { Document, Packer, Paragraph, TextRun } from "docx";
 import mammoth from "mammoth";
@@ -93,6 +94,28 @@ const languages = [
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_TEXT_LENGTH = 50000;
+
+
+async function commerceFetch(url: string, options: RequestInit = {}) {
+  await auth.authStateReady();
+
+  const user = auth.currentUser;
+
+  if (!user) {
+    throw new Error("Please sign in to NOAH Commerce.");
+  }
+
+  const token = await user.getIdToken();
+  const headers = new Headers(options.headers);
+
+  headers.set("Authorization", `Bearer ${token}`);
+
+  return fetch(url, {
+    ...options,
+    headers,
+    cache: "no-store",
+  });
+}
 
 const API_URL =
   import.meta.env.VITE_API_URL ||
@@ -220,7 +243,7 @@ export default function ToolPage() {
         const formData = new FormData();
         formData.append("file", file);
 
-        const response = await fetch(`${API_URL}/api/extract`, {
+        const response = await commerceFetch(`${API_URL}/api/commerce/extract`, {
           method: "POST",
           body: formData,
         });
@@ -315,7 +338,7 @@ export default function ToolPage() {
       let response: Response;
 
       if (studio < 0 && selectedTool === "translate") {
-        response = await fetch(`${API_URL}/api/translate`, {
+        response = await commerceFetch(`${API_URL}/api/commerce/translate`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -326,7 +349,7 @@ export default function ToolPage() {
           }),
         });
       } else {
-        response = await fetch(`${API_URL}/api/ai`, {
+        response = await commerceFetch(`${API_URL}/api/commerce/ai`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
